@@ -18,7 +18,6 @@ class ChatIndexTest extends TestCase
     public function test_admin_can_view_chat_page()
     {
         $admin = User::factory()->create();
-        $admin->profile()->update(['role' => 'admin']);
 
         $this->actingAs($admin)
             ->get(route('admin.chat.index'))
@@ -29,7 +28,6 @@ class ChatIndexTest extends TestCase
     public function test_direct_conversation_appears_in_the_listing()
     {
         $admin = User::factory()->create();
-        $admin->profile()->update(['role' => 'admin']);
 
         $alice = User::factory()->create(['name' => 'Alice Runner']);
         $bob = User::factory()->create(['name' => 'Bob Sprinter']);
@@ -58,7 +56,6 @@ class ChatIndexTest extends TestCase
     public function test_group_conversation_appears_in_the_listing()
     {
         $admin = User::factory()->create();
-        $admin->profile()->update(['role' => 'admin']);
 
         $creator = User::factory()->create();
         $group = new ChatGroup(['name' => 'Corredores de Elite']);
@@ -80,7 +77,6 @@ class ChatIndexTest extends TestCase
     public function test_admin_can_open_a_direct_thread_and_see_messages_in_order()
     {
         $admin = User::factory()->create();
-        $admin->profile()->update(['role' => 'admin']);
 
         $alice = User::factory()->create(['name' => 'Alice Runner']);
         $bob = User::factory()->create(['name' => 'Bob Sprinter']);
@@ -112,7 +108,6 @@ class ChatIndexTest extends TestCase
     public function test_admin_can_delete_an_abusive_message_from_a_thread()
     {
         $admin = User::factory()->create();
-        $admin->profile()->update(['role' => 'admin']);
 
         $alice = User::factory()->create();
         $bob = User::factory()->create();
@@ -135,7 +130,7 @@ class ChatIndexTest extends TestCase
 
     public function test_regular_user_is_forbidden()
     {
-        $user = User::factory()->create();
+        $user = User::factory()->create(['role' => 'user']);
 
         $this->actingAs($user)
             ->get(route('admin.chat.index'))

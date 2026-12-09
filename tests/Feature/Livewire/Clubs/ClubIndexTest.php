@@ -16,7 +16,6 @@ class ClubIndexTest extends TestCase
     private function admin(): User
     {
         $user = User::factory()->create();
-        $user->profile()->update(['role' => 'admin']);
 
         return $user;
     }

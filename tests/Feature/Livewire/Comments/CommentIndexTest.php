@@ -18,7 +18,6 @@ class CommentIndexTest extends TestCase
     private function admin(): User
     {
         $admin = User::factory()->create();
-        $admin->profile()->update(['role' => 'admin']);
 
         return $admin;
     }

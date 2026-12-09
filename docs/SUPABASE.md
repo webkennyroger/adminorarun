@@ -31,11 +31,50 @@ Em produção o painel conecta com um papel próprio (`admin_panel`), pelo poole
 `postgres`. Localmente usa `postgres` (`127.0.0.1:54322`). O papel ignora a RLS e tem só os GRANTs de que o
 painel precisa (ver migração `admin_panel_role` no repositório do app).
 
+## Administradores do painel
+
+O `User` do painel (sqlite) é só administrador: login pelo Fortify (e-mail e senha, 2FA opcional, troca de
+senha). **Não há cadastro público, login social, API móvel nem cobrança.** O papel fica em `users.role`
+(`admin` ou `manager`); só esses dois acessam as telas.
+
+O primeiro administrador sai do seeder `AdminSeeder`, que lê `ADMIN_EMAIL` e `ADMIN_PASSWORD` do ambiente
+(`config/admin.php`):
+
+```
+ADMIN_EMAIL=voce@exemplo.com
+ADMIN_PASSWORD=uma-senha-com-8-ou-mais-caracteres
+php artisan migrate --force
+php artisan db:seed --force
+```
+
+Ele só cria o administrador se ainda não existir nenhum, valida e-mail e senha (mínimo de 8 caracteres) e nunca
+escreve a senha em log nem na saída. Depois do primeiro acesso, tire `ADMIN_PASSWORD` do ambiente.
+
+## Telas e ações
+
+| Rota | Tela |
+|---|---|
+| `dashboard` | contagens do Supabase (usuários, ativos em 7 dias, novos em 7/30 dias, atividades, posts, clubes, denúncias abertas) e gráfico de cadastros; se o Supabase não responde, mostra um aviso |
+| `admin.users.index` / `admin.users.show` | usuários do app: busca por nome, apelido e e-mail, filtro por estado da conta, perfil, contagens e últimas denúncias |
+| `admin.audit.index` | auditoria das ações do administrador (`admin_audit_logs`), com filtro por ação e administrador |
+
+Suspender e reativar conta mudam `private.account_flags.status` (`banned` e `active`; o banco espelha em
+`auth.users.banned_until` por trigger), exigem um motivo e ficam na auditoria. O painel **não exclui contas**:
+a exclusão é a Edge Function `delete-account` do app (apaga `auth.users` e o Storage da pasta `{uid}/`).
+
+## Menu
+
+`App\Helpers\MenuHelper` monta o menu. As entradas dos módulos de outras áreas só aparecem quando a rota existe
+(`Route::has`), com estes nomes: `admin.reports.index`, `admin.feed.index`, `admin.comments.index`,
+`admin.stories.index`, `admin.chat.index`, `admin.activities.index`, `admin.challenges.index`,
+`admin.categories.index`, `admin.plans.index`, `admin.segments.index`, `admin.clubs.index`,
+`admin.blocked-terms.index`, `admin.audit.index`.
+
 ## Testes
 
 Testes em Pest. O que usa o banco do app roda contra o Supabase **local** (`supabase start`, porta 54322) e
-sempre dentro de transação (`$connectionsToTransact = ['supabase']`), então nada fica no banco. Os dados de
-teste entram por SQL direto (um insert em `auth.users` já cria o perfil por trigger).
+sempre dentro de transação (trait `Tests\Concerns\InteractsWithSupabase`, que também tem `createAppUser()`), então nada
+fica no banco. Os dados de teste entram por SQL direto (um insert em `auth.users` já cria o perfil por trigger).
 
 ## Variáveis (.env)
 
@@ -43,6 +82,7 @@ teste entram por SQL direto (um insert em `auth.users` já cria o perfil por tri
 SUPABASE_DB_HOST / PORT / DATABASE / USERNAME / PASSWORD / SSLMODE   conexão do banco do app
 SUPABASE_URL                                                         base das URLs de mídia e da API de Storage
 SUPABASE_SERVICE_ROLE_KEY                                            só no servidor (upload do catálogo)
+ADMIN_EMAIL / ADMIN_PASSWORD                                         primeiro administrador (AdminSeeder)
 ```
 
 Nunca commite `.env`. Contrato completo das tabelas: `supabase/ESQUEMA.md` no repositório do app.

@@ -16,7 +16,6 @@ class StoryIndexTest extends TestCase
     public function test_can_view_stories_index_page()
     {
         $user = User::factory()->create();
-        $user->profile()->update(['role' => 'admin']);
 
         $this->actingAs($user)
             ->get(route('admin.stories.index'))
@@ -27,7 +26,6 @@ class StoryIndexTest extends TestCase
     public function test_active_story_appears_in_the_listing()
     {
         $user = User::factory()->create();
-        $user->profile()->update(['role' => 'admin']);
 
         $author = User::factory()->create(['name' => 'Autora da Story']);
         $story = Story::factory()->create([
@@ -44,7 +42,6 @@ class StoryIndexTest extends TestCase
     public function test_can_delete_a_story()
     {
         $user = User::factory()->create();
-        $user->profile()->update(['role' => 'admin']);
 
         $story = Story::factory()->create([
             'expires_at' => now()->addHours(12),

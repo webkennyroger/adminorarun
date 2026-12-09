@@ -18,7 +18,6 @@ class SegmentIndexTest extends TestCase
     public function test_can_view_segments_page()
     {
         $user = User::factory()->create();
-        $user->profile()->update(['role' => 'admin']);
 
         Segment::factory()->create(['name' => 'Volta do Parque']);
 
@@ -31,7 +30,6 @@ class SegmentIndexTest extends TestCase
     public function test_search_filters_segments_by_name()
     {
         $user = User::factory()->create();
-        $user->profile()->update(['role' => 'admin']);
 
         Segment::factory()->create(['name' => 'Volta do Parque']);
         Segment::factory()->create(['name' => 'Subida da Serra']);
@@ -46,7 +44,6 @@ class SegmentIndexTest extends TestCase
     public function test_can_delete_segment_and_its_efforts()
     {
         $user = User::factory()->create();
-        $user->profile()->update(['role' => 'admin']);
 
         $segment = Segment::factory()->create(['name' => 'Volta do Parque']);
         $activity = Activity::factory()->create();
@@ -67,7 +64,6 @@ class SegmentIndexTest extends TestCase
     public function test_leaderboard_shows_efforts_ordered_by_fastest_time()
     {
         $user = User::factory()->create();
-        $user->profile()->update(['role' => 'admin']);
 
         $segment = Segment::factory()->create(['name' => 'Volta do Parque']);
         $fastRunner = User::factory()->create(['name' => 'Fast Runner']);
