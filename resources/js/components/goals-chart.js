@@ -27,7 +27,7 @@ export const initGoalChart = () => {
         series: [goalPercentage],
         colors: ["#5b68f0"], // Azul/roxo
         chart: {
-            fontFamily: "Outfit, sans-serif",
+            fontFamily: "JetBrains Mono Variable, ui-monospace, monospace",
             type: "radialBar",
             height: 230,
             sparkline: {
@@ -55,7 +55,7 @@ export const initGoalChart = () => {
                     value: {
                         show: true,
                         fontSize: "40px",
-                        fontFamily: "Outfit, sans-serif",
+                        fontFamily: "JetBrains Mono Variable, ui-monospace, monospace",
                         fontWeight: "700",
                         color: "#1f2937",
                         offsetY: -10, // Subir texto para dar espaço ao badge

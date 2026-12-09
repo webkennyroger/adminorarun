@@ -1,6 +1,7 @@
 import "./bootstrap";
 import "./echo";
 import "./components/toast";
+import "./components/confirm";
 // import Alpine from "alpinejs"; // Removed to avoid conflict with Livewire's Alpine
 import intersect from "@alpinejs/intersect";
 import ApexCharts from "apexcharts";

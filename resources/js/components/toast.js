@@ -30,19 +30,19 @@ window.toastManager = function () {
             };
 
             const bgClasses = {
-                success: 'bg-green-500',
-                info: 'bg-blue-500',
-                warning: 'bg-yellow-500',
-                error: 'bg-red-500',
-                custom: 'bg-orange-500'
+                success: 'bg-(--c-success)',
+                info: 'bg-(--accent-blue)',
+                warning: 'bg-(--c-warning)',
+                error: 'bg-(--c-danger)',
+                custom: 'bg-(--c-warning)'
             };
 
             const textClasses = {
-                success: 'text-green-500',
-                info: 'text-blue-500',
-                warning: 'text-yellow-500',
-                error: 'text-red-500',
-                custom: 'text-orange-500'
+                success: 'text-(--c-success-ink)',
+                info: 'text-(--accent-blue)',
+                warning: 'text-(--c-warning-ink)',
+                error: 'text-(--c-danger-ink)',
+                custom: 'text-(--c-warning-ink)'
             };
 
             // Map types to consistent internal types
@@ -59,7 +59,6 @@ window.toastManager = function () {
                 show: false
             };
 
-            console.log('Toast criado:', toast);
 
             this.toasts.push(toast);
 
