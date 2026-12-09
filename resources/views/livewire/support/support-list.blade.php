@@ -85,10 +85,10 @@
                 <td class="whitespace-nowrap">
                     <a href="{{ route('support.show', $ticket) }}" wire:navigate class="num font-semibold text-(--accent-blue) underline-offset-4 hover:underline">{{ $ticket->ticket_id }}</a>
                 </td>
-                <td class="min-w-56 text-(--text-primary)">{{ Str::limit($ticket->subject, 40) }}</td>
-                <td class="whitespace-nowrap">
-                    <div class="font-semibold text-(--text-primary)">{{ optional($ticket->user)->name ?? 'Desconhecido' }}</div>
-                    <div class="text-xs text-(--text-muted)">{{ optional($ticket->user)->email ?? 'Sem e-mail' }}</div>
+                <td class="text-(--text-primary)">{{ Str::limit($ticket->subject, 40) }}</td>
+                <td class="max-w-44">
+                    <div class="truncate font-semibold text-(--text-primary)">{{ optional($ticket->user)->name ?? 'Desconhecido' }}</div>
+                    <div class="truncate text-xs text-(--text-muted)">{{ optional($ticket->user)->email ?? 'Sem e-mail' }}</div>
                 </td>
                 <td class="whitespace-nowrap"><x-ui.badge :variant="$statusVariant" dot>{{ $statusLabel }}</x-ui.badge></td>
                 <td class="whitespace-nowrap"><x-ui.badge :variant="$priorityVariant">{{ $priorityLabel }}</x-ui.badge></td>
