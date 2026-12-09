@@ -1,141 +1,122 @@
 <?php
 
-namespace Tests\Feature\Livewire\Categories;
-
 use App\Livewire\Categories\CategoryIndex;
-use App\Models\Category;
+use App\Models\AdminAuditLog;
 use App\Models\User;
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Livewire\Livewire;
-use Tests\TestCase;
+use Tests\Concerns\TransactsSupabase;
 
-class CategoryIndexTest extends TestCase
-{
-    use RefreshDatabase;
+uses(TransactsSupabase::class);
 
-    private function admin(): User
-    {
-        $admin = User::factory()->create();
-        $admin->profile()->update(['role' => 'admin']);
+it('só deixa o administrador abrir a tela', function () {
+    $this->actingAs($this->adminUser())->get(route('admin.categories.index'))->assertOk();
+    $this->actingAs($this->managerUser())->get(route('admin.categories.index'))->assertForbidden();
+    $this->actingAs(User::factory()->create())->get(route('admin.categories.index'))->assertForbidden();
+});
 
-        return $admin;
-    }
+it('lista e busca categorias com a contagem de desafios', function () {
+    $id = $this->challengeCategory('Trilha Teste', 'trilha-teste', 'green');
+    $this->challengeCategory('Piscina Teste', 'piscina-teste');
+    $this->supabase()->table('challenges')->insert([
+        'category_id' => $id, 'title' => 'Desafio X', 'start_date' => '2026-01-01', 'end_date' => '2026-01-31', 'goal_km' => 10,
+    ]);
 
-    public function test_admin_can_view_categories_page()
-    {
-        $admin = $this->admin();
-        Category::factory()->create(['name' => 'Corrida de Rua']);
+    Livewire::actingAs($this->adminUser())->test(CategoryIndex::class)
+        ->set('search', 'Trilha')
+        ->assertSee('Trilha Teste')
+        ->assertDontSee('Piscina Teste')
+        ->set('search', 'a_b%')
+        ->assertDontSee('Trilha Teste');
+});
 
-        Livewire::actingAs($admin)
-            ->test(CategoryIndex::class)
-            ->assertOk()
-            ->assertSee('Corrida de Rua');
-    }
+it('cria uma categoria com slug gerado e registra na auditoria', function () {
+    Livewire::actingAs($admin = $this->adminUser())->test(CategoryIndex::class)
+        ->call('create')
+        ->set('name', 'Pedestrianismo Árido')
+        ->set('color', 'amber')
+        ->call('save')
+        ->assertHasNoErrors()
+        ->assertSet('showModal', false);
 
-    public function test_search_filters_categories_by_name()
-    {
-        $admin = $this->admin();
-        Category::factory()->create(['name' => 'Trilha']);
-        Category::factory()->create(['name' => 'Ciclismo']);
+    $row = $this->supabase()->table('challenge_categories')->where('name', 'Pedestrianismo Árido')->first();
+    expect($row->slug)->toBe('pedestrianismo-arido')->and($row->color)->toBe('amber');
 
-        Livewire::actingAs($admin)
-            ->test(CategoryIndex::class)
-            ->set('search', 'Trilha')
-            ->assertSee('Trilha')
-            ->assertDontSee('Ciclismo');
-    }
+    $log = AdminAuditLog::latest('id')->first();
+    expect($log->action)->toBe('challenge_category.create')
+        ->and($log->admin_id)->toBe($admin->id)
+        ->and($log->target_id)->toBe((string) $row->id);
+});
 
-    public function test_can_create_category()
-    {
-        $admin = $this->admin();
+it('valida nome, cor e unicidade', function () {
+    $this->challengeCategory('Repetida', 'repetida');
 
-        Livewire::actingAs($admin)
-            ->test(CategoryIndex::class)
-            ->call('create')
-            ->assertSet('showModal', true)
-            ->set('name', 'Natação')
-            ->set('color', 'blue')
-            ->call('save')
-            ->assertSet('showModal', false);
+    Livewire::actingAs($this->adminUser())->test(CategoryIndex::class)
+        ->call('create')
+        ->set('name', '')->call('save')->assertHasErrors(['name' => 'required'])
+        ->set('name', str_repeat('a', 101))->call('save')->assertHasErrors(['name' => 'max'])
+        ->set('name', 'Repetida')->call('save')->assertHasErrors(['name' => 'unique'])
+        ->set('name', 'repetida!')->call('save')->assertHasErrors('name')
+        ->set('name', '!!!')->call('save')->assertHasErrors('name')
+        ->set('name', 'Válida')->set('color', 'marrom')->call('save')->assertHasErrors(['color' => 'in']);
 
-        $this->assertDatabaseHas('categories', [
-            'name' => 'Natação',
-            'slug' => 'natacao',
-            'color' => 'blue',
-        ]);
-    }
+    expect($this->supabase()->table('challenge_categories')->where('slug', 'valida')->exists())->toBeFalse();
+});
 
-    public function test_create_requires_unique_name()
-    {
-        $admin = $this->admin();
-        Category::factory()->create(['name' => 'Duplicada']);
+it('edita nome e cor sem mudar o slug', function () {
+    $id = $this->challengeCategory('Antigo', 'antigo');
 
-        Livewire::actingAs($admin)
-            ->test(CategoryIndex::class)
-            ->set('name', 'Duplicada')
-            ->set('color', 'zinc')
-            ->call('save')
-            ->assertHasErrors(['name']);
-    }
+    Livewire::actingAs($this->adminUser())->test(CategoryIndex::class)
+        ->call('edit', $id)
+        ->assertSet('name', 'Antigo')
+        ->set('name', 'Novo Nome')
+        ->set('color', 'blue')
+        ->call('save')
+        ->assertHasNoErrors();
 
-    public function test_can_edit_category()
-    {
-        $admin = $this->admin();
-        $category = Category::factory()->create(['name' => 'Antigo Nome', 'color' => 'zinc']);
+    $row = $this->supabase()->table('challenge_categories')->find($id);
+    expect($row->name)->toBe('Novo Nome')->and($row->color)->toBe('blue')->and($row->slug)->toBe('antigo');
+    expect(AdminAuditLog::where('action', 'challenge_category.update')->count())->toBe(1);
+});
 
-        Livewire::actingAs($admin)
-            ->test(CategoryIndex::class)
-            ->call('edit', $category->id)
-            ->assertSet('showModal', true)
-            ->assertSet('name', 'Antigo Nome')
-            ->set('name', 'Novo Nome')
-            ->set('color', 'rose')
-            ->call('save');
+it('não grava nada ao editar sem mudanças', function () {
+    $id = $this->challengeCategory('Igual', 'igual', 'red');
 
-        $this->assertDatabaseHas('categories', [
-            'id' => $category->id,
-            'name' => 'Novo Nome',
-            'color' => 'rose',
-        ]);
-    }
+    Livewire::actingAs($this->adminUser())->test(CategoryIndex::class)
+        ->call('edit', $id)->call('save')->assertHasNoErrors();
 
-    public function test_can_delete_category()
-    {
-        $admin = $this->admin();
-        $category = Category::factory()->create();
+    expect(AdminAuditLog::count())->toBe(0);
+});
 
-        Livewire::actingAs($admin)
-            ->test(CategoryIndex::class)
-            ->call('confirmDelete', $category->id)
-            ->assertSet('confirmingDeletion', true)
-            ->call('delete')
-            ->assertSet('confirmingDeletion', false);
+it('exclui categoria sem desafios e audita', function () {
+    $id = $this->challengeCategory('Vazia', 'vazia');
 
-        $this->assertDatabaseMissing('categories', ['id' => $category->id]);
-    }
+    Livewire::actingAs($this->adminUser())->test(CategoryIndex::class)
+        ->call('confirmDelete', $id)->assertSee('Excluir a categoria')
+        ->call('delete');
 
-    public function test_can_bulk_delete_selected_categories()
-    {
-        $admin = $this->admin();
-        $category1 = Category::factory()->create();
-        $category2 = Category::factory()->create();
+    expect($this->supabase()->table('challenge_categories')->where('id', $id)->exists())->toBeFalse();
+    expect(AdminAuditLog::where('action', 'challenge_category.delete')->where('target_id', (string) $id)->exists())->toBeTrue();
+});
 
-        Livewire::actingAs($admin)
-            ->test(CategoryIndex::class)
-            ->set('selected', [$category1->id, $category2->id])
-            ->call('deleteSelected')
-            ->assertSet('selected', []);
+it('recusa excluir categoria em uso, inclusive por desafio arquivado', function () {
+    $id = $this->challengeCategory('Em uso', 'em-uso');
+    $this->supabase()->table('challenges')->insert([
+        'category_id' => $id, 'title' => 'Velho', 'start_date' => '2026-01-01', 'end_date' => '2026-01-31',
+        'goal_km' => 5, 'deleted_at' => now(),
+    ]);
 
-        $this->assertDatabaseMissing('categories', ['id' => $category1->id]);
-        $this->assertDatabaseMissing('categories', ['id' => $category2->id]);
-    }
+    Livewire::actingAs($this->adminUser())->test(CategoryIndex::class)
+        ->call('confirmDelete', $id)->call('delete')
+        ->assertDispatched('toast');
 
-    public function test_regular_user_is_forbidden_from_route()
-    {
-        $user = User::factory()->create();
+    expect($this->supabase()->table('challenge_categories')->where('id', $id)->exists())->toBeTrue();
+    expect(AdminAuditLog::count())->toBe(0);
+});
 
-        $this->actingAs($user)
-            ->get(route('categories.index'))
-            ->assertForbidden();
-    }
-}
+it('trata categoria inexistente sem erro', function () {
+    Livewire::actingAs($this->adminUser())->test(CategoryIndex::class)
+        ->call('edit', 999999999)->assertSet('showModal', false)->assertDispatched('toast')
+        ->call('confirmDelete', 999999999)->call('delete')->assertDispatched('toast');
+
+    expect(AdminAuditLog::count())->toBe(0);
+});
