@@ -1,15 +1,77 @@
 {
+  "node_modules/@fontsource-variable/jetbrains-mono/files/jetbrains-mono-cyrillic-ext-wght-normal.woff2": {
+    "file": "assets/jetbrains-mono-cyrillic-ext-wght-normal-EocZY2iu.woff2",
+    "src": "node_modules/@fontsource-variable/jetbrains-mono/files/jetbrains-mono-cyrillic-ext-wght-normal.woff2"
+  },
+  "node_modules/@fontsource-variable/jetbrains-mono/files/jetbrains-mono-cyrillic-wght-normal.woff2": {
+    "file": "assets/jetbrains-mono-cyrillic-wght-normal-D73BlboJ.woff2",
+    "src": "node_modules/@fontsource-variable/jetbrains-mono/files/jetbrains-mono-cyrillic-wght-normal.woff2"
+  },
+  "node_modules/@fontsource-variable/jetbrains-mono/files/jetbrains-mono-greek-wght-normal.woff2": {
+    "file": "assets/jetbrains-mono-greek-wght-normal-Bw9x6K1M.woff2",
+    "src": "node_modules/@fontsource-variable/jetbrains-mono/files/jetbrains-mono-greek-wght-normal.woff2"
+  },
+  "node_modules/@fontsource-variable/jetbrains-mono/files/jetbrains-mono-latin-ext-wght-normal.woff2": {
+    "file": "assets/jetbrains-mono-latin-ext-wght-normal-DBQx-q_a.woff2",
+    "src": "node_modules/@fontsource-variable/jetbrains-mono/files/jetbrains-mono-latin-ext-wght-normal.woff2"
+  },
+  "node_modules/@fontsource-variable/jetbrains-mono/files/jetbrains-mono-latin-wght-normal.woff2": {
+    "file": "assets/jetbrains-mono-latin-wght-normal-B9CIFXIH.woff2",
+    "src": "node_modules/@fontsource-variable/jetbrains-mono/files/jetbrains-mono-latin-wght-normal.woff2"
+  },
+  "node_modules/@fontsource-variable/jetbrains-mono/files/jetbrains-mono-vietnamese-wght-normal.woff2": {
+    "file": "assets/jetbrains-mono-vietnamese-wght-normal-Bt-aOZkq.woff2",
+    "src": "node_modules/@fontsource-variable/jetbrains-mono/files/jetbrains-mono-vietnamese-wght-normal.woff2"
+  },
+  "node_modules/@fontsource/chakra-petch/files/chakra-petch-latin-400-normal.woff": {
+    "file": "assets/chakra-petch-latin-400-normal-D7EtbySE.woff",
+    "src": "node_modules/@fontsource/chakra-petch/files/chakra-petch-latin-400-normal.woff"
+  },
+  "node_modules/@fontsource/chakra-petch/files/chakra-petch-latin-400-normal.woff2": {
+    "file": "assets/chakra-petch-latin-400-normal-SafcrIr2.woff2",
+    "src": "node_modules/@fontsource/chakra-petch/files/chakra-petch-latin-400-normal.woff2"
+  },
+  "node_modules/@fontsource/chakra-petch/files/chakra-petch-latin-600-normal.woff": {
+    "file": "assets/chakra-petch-latin-600-normal-DQKfcdKo.woff",
+    "src": "node_modules/@fontsource/chakra-petch/files/chakra-petch-latin-600-normal.woff"
+  },
+  "node_modules/@fontsource/chakra-petch/files/chakra-petch-latin-600-normal.woff2": {
+    "file": "assets/chakra-petch-latin-600-normal-DVQm9bgb.woff2",
+    "src": "node_modules/@fontsource/chakra-petch/files/chakra-petch-latin-600-normal.woff2"
+  },
+  "node_modules/@fontsource/chakra-petch/files/chakra-petch-latin-700-italic.woff": {
+    "file": "assets/chakra-petch-latin-700-italic-7rUAET50.woff",
+    "src": "node_modules/@fontsource/chakra-petch/files/chakra-petch-latin-700-italic.woff"
+  },
+  "node_modules/@fontsource/chakra-petch/files/chakra-petch-latin-700-italic.woff2": {
+    "file": "assets/chakra-petch-latin-700-italic-9iZTKxpm.woff2",
+    "src": "node_modules/@fontsource/chakra-petch/files/chakra-petch-latin-700-italic.woff2"
+  },
   "resources/css/app.css": {
-    "file": "assets/app-IBhfqpMj.css",
+    "file": "assets/app-BUnm5tjr.css",
     "name": "app",
     "names": [
       "app.css"
     ],
     "src": "resources/css/app.css",
-    "isEntry": true
+    "isEntry": true,
+    "assets": [
+      "assets/chakra-petch-latin-400-normal-SafcrIr2.woff2",
+      "assets/chakra-petch-latin-400-normal-D7EtbySE.woff",
+      "assets/chakra-petch-latin-600-normal-DVQm9bgb.woff2",
+      "assets/chakra-petch-latin-600-normal-DQKfcdKo.woff",
+      "assets/chakra-petch-latin-700-italic-9iZTKxpm.woff2",
+      "assets/chakra-petch-latin-700-italic-7rUAET50.woff",
+      "assets/jetbrains-mono-cyrillic-ext-wght-normal-EocZY2iu.woff2",
+      "assets/jetbrains-mono-cyrillic-wght-normal-D73BlboJ.woff2",
+      "assets/jetbrains-mono-greek-wght-normal-Bw9x6K1M.woff2",
+      "assets/jetbrains-mono-vietnamese-wght-normal-Bt-aOZkq.woff2",
+      "assets/jetbrains-mono-latin-ext-wght-normal-DBQx-q_a.woff2",
+      "assets/jetbrains-mono-latin-wght-normal-B9CIFXIH.woff2"
+    ]
   },
   "resources/js/app.js": {
-    "file": "assets/app-BlVmea5c.js",
+    "file": "assets/app-0-0Oznez.js",
     "name": "app",
     "src": "resources/js/app.js",
     "isEntry": true,
@@ -23,7 +85,7 @@
     ]
   },
   "resources/js/components/calendar-init.js": {
-    "file": "assets/calendar-init-C_hblrn0.js",
+    "file": "assets/calendar-init-D-8m6hqG.js",
     "name": "calendar-init",
     "src": "resources/js/components/calendar-init.js",
     "isDynamicEntry": true,
@@ -32,7 +94,7 @@
     ]
   },
   "resources/js/components/goals-chart.js": {
-    "file": "assets/goals-chart-D3XpX5LU.js",
+    "file": "assets/goals-chart-C17Lb1JI.js",
     "name": "goals-chart",
     "src": "resources/js/components/goals-chart.js",
     "isDynamicEntry": true
