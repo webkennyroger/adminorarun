@@ -59,6 +59,8 @@ new class extends Component {
         $this->loadSetupData();
 
         $this->showModal = true;
+
+        $this->dispatch('open-modal', 'two-factor-setup');
     }
 
     /**
@@ -143,6 +145,8 @@ new class extends Component {
 
         $this->resetErrorBag();
 
+        $this->dispatch('close-modal', 'two-factor-setup');
+
         if (! $this->requiresConfirmation) {
             $this->twoFactorEnabled = auth()->user()->hasEnabledTwoFactorAuthentication();
         }
@@ -178,207 +182,106 @@ new class extends Component {
 } ?>
 
 <section class="w-full">
-    @include('partials.settings-heading')
-
-    <div class="max-w-xl mx-auto">
-        <div class="flex flex-col w-full mx-auto space-y-6 text-sm" wire:cloak>
+    <x-ui.card :title="__('Two Factor Authentication')" class="mx-auto max-w-xl">
+        <div class="space-y-5 text-[13px]" wire:cloak>
             @if ($twoFactorEnabled)
-                <div class="space-y-4">
-                    <div class="flex items-center gap-3">
-                        <flux:badge color="green">{{ __('Enabled') }}</flux:badge>
-                    </div>
+                <x-ui.badge variant="success" dot>{{ __('Enabled') }}</x-ui.badge>
 
-                    <flux:text>
-                        {{ __('With two-factor authentication enabled, you will be prompted for a secure, random pin during login, which you can retrieve from the TOTP-supported application on your phone.') }}
-                    </flux:text>
+                <p class="text-(--text-secondary)">
+                    {{ __('With two-factor authentication enabled, you will be prompted for a secure, random pin during login, which you can retrieve from the TOTP-supported application on your phone.') }}
+                </p>
 
-                    <livewire:profile.two-factor.recovery-codes :$requiresConfirmation/>
+                <livewire:profile.two-factor.recovery-codes :$requiresConfirmation/>
 
-                    <div class="flex justify-start">
-                        <flux:button
-                            variant="danger"
-                            icon="shield-exclamation"
-                            icon:variant="outline"
-                            wire:click="disable"
-                        >
-                            {{ __('Disable 2FA') }}
-                        </flux:button>
-                    </div>
-                </div>
+                <x-ui.button variant="danger" icon="shield-exclamation" type="button" wire:click="disable">
+                    {{ __('Disable 2FA') }}
+                </x-ui.button>
             @else
-                <div class="space-y-4">
-                    <div class="flex items-center gap-3">
-                        <flux:badge color="red">{{ __('Disabled') }}</flux:badge>
-                    </div>
+                <x-ui.badge variant="danger" dot>{{ __('Disabled') }}</x-ui.badge>
 
-                    <flux:text variant="subtle">
-                        {{ __('When you enable two-factor authentication, you will be prompted for a secure pin during login. This pin can be retrieved from a TOTP-supported application on your phone.') }}
-                    </flux:text>
+                <p class="text-(--text-secondary)">
+                    {{ __('When you enable two-factor authentication, you will be prompted for a secure pin during login. This pin can be retrieved from a TOTP-supported application on your phone.') }}
+                </p>
 
-                    <flux:button
-                        variant="primary"
-                        icon="shield-check"
-                        icon:variant="outline"
-                        wire:click="enable"
-                    >
-                        {{ __('Enable 2FA') }}
-                    </flux:button>
-                </div>
+                <x-ui.button icon="shield-check" type="button" wire:click="enable">
+                    {{ __('Enable 2FA') }}
+                </x-ui.button>
             @endif
         </div>
-    </div>
+    </x-ui.card>
 
-    <flux:modal
-        name="two-factor-setup-modal"
-        class="max-w-md md:min-w-md"
-        @close="closeModal"
-        wire:model="showModal"
-    >
-        <div class="space-y-6">
-            <div class="flex flex-col items-center space-y-4">
-                <div class="p-0.5 w-auto rounded-full border border-stone-100 dark:border-stone-600 bg-white dark:bg-stone-800 shadow-sm">
-                    <div class="p-2.5 rounded-full border border-stone-200 dark:border-stone-600 overflow-hidden bg-stone-100 dark:bg-stone-200 relative">
-                        <div class="flex items-stretch absolute inset-0 w-full h-full divide-x [&>div]:flex-1 divide-stone-200 dark:divide-stone-300 justify-around opacity-50">
-                            @for ($i = 1; $i <= 5; $i++)
-                                <div></div>
-                            @endfor
-                        </div>
-
-                        <div class="flex flex-col items-stretch absolute w-full h-full divide-y [&>div]:flex-1 inset-0 divide-stone-200 dark:divide-stone-300 justify-around opacity-50">
-                            @for ($i = 1; $i <= 5; $i++)
-                                <div></div>
-                            @endfor
-                        </div>
-
-                        <flux:icon.qr-code class="relative z-20 dark:text-accent-foreground"/>
-                    </div>
-                </div>
-
-                <div class="space-y-2 text-center">
-                    <flux:heading size="lg">{{ $this->modalConfig['title'] }}</flux:heading>
-                    <flux:text>{{ $this->modalConfig['description'] }}</flux:text>
-                </div>
-            </div>
+    <x-ui.modal name="two-factor-setup" maxWidth="md" icon="qr-code" :title="$this->modalConfig['title']">
+        {{-- Esc, clique no fundo e o X fecham só no navegador: avisa o servidor para zerar o estado. --}}
+        <div x-init="$watch('open', (isOpen) => { if (! isOpen && $wire.showModal) $wire.closeModal(); })" class="space-y-5">
+            <p class="text-[13px] text-(--text-secondary)">{{ $this->modalConfig['description'] }}</p>
 
             @if ($showVerificationStep)
-                <div class="space-y-6">
-                    <div class="flex flex-col items-center space-y-3">
-                        <x-input-otp
-                            :digits="6"
-                            name="code"
-                            wire:model="code"
-                            autocomplete="one-time-code"
-                        />
-                        @error('code')
-                            <flux:text color="red">
-                                {{ $message }}
-                            </flux:text>
-                        @enderror
-                    </div>
+                <div class="space-y-5">
+                    <x-ui.otp-input wire:model="code" :length="6" :error="$errors->first('code')" />
 
-                    <div class="flex items-center space-x-3">
-                        <flux:button
-                            variant="outline"
-                            class="flex-1"
-                            wire:click="resetVerification"
-                        >
+                    <div class="flex items-center gap-3">
+                        <x-ui.button variant="secondary" type="button" class="flex-1" wire:click="resetVerification">
                             {{ __('Back') }}
-                        </flux:button>
+                        </x-ui.button>
 
-                        <flux:button
-                            variant="primary"
-                            class="flex-1"
-                            wire:click="confirmTwoFactor"
-                            x-bind:disabled="$wire.code.length < 6"
-                        >
+                        <x-ui.button type="button" class="flex-1" wire:click="confirmTwoFactor" x-bind:disabled="$wire.code.length < 6">
                             {{ __('Confirm') }}
-                        </flux:button>
+                        </x-ui.button>
                     </div>
                 </div>
             @else
                 @error('setupData')
-                    <flux:callout variant="danger" icon="x-circle" heading="{{ $message }}"/>
+                    <x-ui.alert variant="danger">{{ $message }}</x-ui.alert>
                 @enderror
 
                 <div class="flex justify-center">
-                    <div class="relative w-64 overflow-hidden border rounded-lg border-stone-200 dark:border-stone-700 aspect-square">
+                    <div class="chamfer-sm relative flex aspect-square w-60 items-center justify-center p-3" style="--chamfer-bg: #ffffff;">
                         @empty($qrCodeSvg)
-                            <div class="absolute inset-0 flex items-center justify-center bg-white dark:bg-stone-700 animate-pulse">
-                                <flux:icon.loading/>
-                            </div>
+                            <span class="label-caps animate-pulse text-neutral-500">Carregando…</span>
                         @else
-                            <div class="flex items-center justify-center h-full p-4">
-                                <div class="bg-white p-3 rounded">
-                                    {!! $qrCodeSvg !!}
-                                </div>
-                            </div>
+                            <div class="w-full text-black [&>svg]:size-full">{!! $qrCodeSvg !!}</div>
                         @endempty
                     </div>
                 </div>
 
-                <div>
-                    <flux:button
-                        :disabled="$errors->has('setupData')"
-                        variant="primary"
-                        class="w-full"
-                        wire:click="showVerificationIfNecessary"
-                    >
-                        {{ $this->modalConfig['buttonText'] }}
-                    </flux:button>
-                </div>
+                <x-ui.button type="button" class="w-full" :disabled="$errors->has('setupData')" wire:click="showVerificationIfNecessary">
+                    {{ $this->modalConfig['buttonText'] }}
+                </x-ui.button>
 
-                <div class="space-y-4">
-                    <div class="relative flex items-center justify-center w-full">
-                        <div class="absolute inset-0 w-full h-px top-1/2 bg-stone-200 dark:bg-stone-600"></div>
-                        <span class="relative px-2 text-sm bg-white dark:bg-stone-800 text-stone-600 dark:text-stone-400">
-                            {{ __('or, enter the code manually') }}
-                        </span>
-                    </div>
+                <div class="space-y-3">
+                    <p class="label-caps flex items-center gap-3 !text-[10px] text-(--text-muted)">
+                        <span class="h-px flex-1 bg-(--border-color)" aria-hidden="true"></span>
+                        {{ __('or, enter the code manually') }}
+                        <span class="h-px flex-1 bg-(--border-color)" aria-hidden="true"></span>
+                    </p>
 
-                    <div
-                        class="flex items-center space-x-2"
+                    <div class="flex items-stretch border border-(--border-input) bg-(--bg-input)"
                         x-data="{
                             copied: false,
                             async copy() {
                                 try {
-                                    await navigator.clipboard.writeText('{{ $manualSetupKey }}');
+                                    await navigator.clipboard.writeText(@js($manualSetupKey));
                                     this.copied = true;
                                     setTimeout(() => this.copied = false, 1500);
                                 } catch (e) {
                                     console.warn('Could not copy to clipboard');
                                 }
                             }
-                        }"
-                    >
-                        <div class="flex items-stretch w-full border rounded-xl dark:border-stone-700">
-                            @empty($manualSetupKey)
-                                <div class="flex items-center justify-center w-full p-3 bg-stone-100 dark:bg-stone-700">
-                                    <flux:icon.loading variant="mini"/>
-                                </div>
-                            @else
-                                <input
-                                    type="text"
-                                    readonly
-                                    value="{{ $manualSetupKey }}"
-                                    class="w-full p-3 bg-transparent outline-none text-stone-900 dark:text-stone-100"
-                                />
+                        }">
+                        @empty($manualSetupKey)
+                            <p class="label-caps w-full animate-pulse p-3 text-(--text-muted)">Carregando…</p>
+                        @else
+                            <input type="text" readonly value="{{ $manualSetupKey }}" aria-label="Chave de configuração"
+                                class="num w-full bg-transparent p-3 text-[13px] text-(--text-primary) outline-none" />
 
-                                <button
-                                    @click="copy()"
-                                    class="px-3 transition-colors border-l cursor-pointer border-stone-200 dark:border-stone-600"
-                                >
-                                    <flux:icon.document-duplicate x-show="!copied" variant="outline"></flux:icon>
-                                    <flux:icon.check
-                                        x-show="copied"
-                                        variant="solid"
-                                        class="text-green-500"
-                                    ></flux:icon>
-                                </button>
-                            @endempty
-                        </div>
+                            <button type="button" @click="copy()" class="border-l border-(--border-input) px-3 text-(--text-secondary) transition-colors hover:bg-(--bg-hover) hover:text-(--text-primary)" aria-label="Copiar chave">
+                                <x-ui.icon name="document-duplicate" class="size-4" x-show="!copied" />
+                                <x-ui.icon name="check" class="size-4 text-(--c-success-ink)" x-show="copied" x-cloak />
+                            </button>
+                        @endempty
                     </div>
                 </div>
             @endif
         </div>
-    </flux:modal>
+    </x-ui.modal>
 </section>

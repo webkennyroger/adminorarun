@@ -25,6 +25,8 @@ class PersonalInfoCard extends Component
 
     public $image;
 
+    public $removePhoto = false;
+
     public function mount(): void
     {
         $this->user = Auth::user();
@@ -80,7 +82,14 @@ class PersonalInfoCard extends Component
                 ['user_id' => $this->user->id],
                 ['image' => $path]
             );
+        } elseif ($this->removePhoto) {
+            $this->user->profile()->updateOrCreate(
+                ['user_id' => $this->user->id],
+                ['image' => null]
+            );
         }
+
+        $this->removePhoto = false;
 
         $this->user->profile()->updateOrCreate(
             ['user_id' => $this->user->id],

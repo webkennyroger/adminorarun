@@ -1,23 +1,15 @@
-<div class="flex items-start max-md:flex-col">
-    <div class="me-10 w-full pb-4 md:w-[220px]">
-        <flux:navlist>
-            <flux:navlist.item :href="route('profile.edit')" wire:navigate>{{ __('Profile') }}</flux:navlist.item>
-            <flux:navlist.item :href="route('user-password.edit')" wire:navigate>{{ __('Password') }}</flux:navlist.item>
-            @if (Laravel\Fortify\Features::canManageTwoFactorAuthentication())
-                <flux:navlist.item :href="route('two-factor.show')" wire:navigate>{{ __('Two-Factor Auth') }}</flux:navlist.item>
-            @endif
-            <flux:navlist.item :href="route('appearance.edit')" wire:navigate>{{ __('Appearance') }}</flux:navlist.item>
-        </flux:navlist>
-    </div>
+{{--
+    Moldura das telas de Configurações (perfil, senha, aparência, duas etapas): título da página com as abas
+    de config/admin_tabs.php ("account") e o conteúdo num cartão. "heading" vira o rótulo do cartão.
 
-    <flux:separator class="md:hidden" />
+    <x-settings.layout :heading="__('Update password')"> ...campos... </x-settings.layout>
 
-    <div class="flex-1 self-stretch max-md:pt-6">
-        <flux:heading>{{ $heading ?? '' }}</flux:heading>
-        <flux:subheading>{{ $subheading ?? '' }}</flux:subheading>
+    heading: rótulo do cartão · subheading: aceito por compatibilidade, não é desenhado (painel enxuto)
+--}}
+@props(['heading' => null, 'subheading' => null])
 
-        <div class="mt-5 w-full max-w-lg">
-            {{ $slot }}
-        </div>
-    </div>
-</div>
+<x-admin.page-header title="Configurações" />
+
+<x-ui.card :title="$heading" class="max-w-2xl">
+    {{ $slot }}
+</x-ui.card>
