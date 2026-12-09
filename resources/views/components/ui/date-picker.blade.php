@@ -1,3 +1,9 @@
+{{--
+    Campo de data: botão que abre um x-ui.calendar num menu suspenso e mostra a data escolhida (dd/mm/aaaa).
+    <x-ui.date-picker label="Início" wire:model="starts_on" :error="$errors->first('starts_on')" />
+
+    label · placeholder · error · hint · wire:model (valor aaaa-mm-dd)
+--}}
 @props([
     'label' => null,
     'placeholder' => 'Selecione uma data...',
@@ -12,7 +18,7 @@
 <div
     x-data="{
         open: false,
-        selected: @if($modelName) $wire.entangle('{{ $modelName }}') @else null @endif,
+        selected: @if ($modelName) $wire.entangle('{{ $modelName }}') @else null @endif,
         get display() {
             if (! this.selected) return '';
             const [y, m, d] = this.selected.split('-');
@@ -24,49 +30,39 @@
     @keydown.escape="open = false"
     class="relative space-y-1.5"
 >
-    @if($label)
-        <label class="block text-sm font-medium" style="color: var(--text-secondary);">
-            {{ $label }}
-        </label>
+    @if ($label)
+        <label class="label-caps block text-(--text-secondary)">{{ $label }}</label>
     @endif
 
     <div class="relative">
-        <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-            <x-ui.icon name="calendar" class="w-4 h-4" style="color: var(--text-muted);" />
+        <div class="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3 text-(--text-muted)">
+            <x-ui.icon name="calendar" class="size-4" />
         </div>
 
         <button
             type="button"
             @click="open = !open"
-            {{ $attributes->whereDoesntStartWith('wire:model')->merge([
-                'class' => 'w-full rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500/40 focus:border-emerald-500 transition-all duration-200 pl-10 pr-4 py-2.5 text-sm text-left ' .
-                    ($error ? 'border-red-500/50 focus:ring-red-500/40' : '')
-            ]) }}
-            style="background-color: var(--bg-input); border: 1px solid {{ $error ? 'rgba(239, 68, 68, 0.5)' : 'var(--border-color)' }}; color: var(--text-primary);"
+            :aria-expanded="open"
+            {{ $attributes->whereDoesntStartWith('wire:model')->merge(['class' => 'field-control pl-10 text-left '.($error ? 'is-invalid' : '')]) }}
         >
-            <span x-text="display" x-show="selected" style="color: var(--text-primary);"></span>
-            <span x-show="! selected" style="color: var(--text-muted);">{{ $placeholder }}</span>
+            <span x-text="display" x-show="selected" class="text-(--text-primary)"></span>
+            <span x-show="! selected" class="text-(--text-muted)">{{ $placeholder }}</span>
         </button>
 
         <div
             x-show="open"
             x-cloak
-            x-transition:enter="transition ease-out duration-200"
-            x-transition:enter-start="opacity-0 scale-95"
-            x-transition:enter-end="opacity-100 scale-100"
-            x-transition:leave="transition ease-in duration-150"
-            x-transition:leave-start="opacity-100 scale-100"
-            x-transition:leave-end="opacity-0 scale-95"
-            class="absolute z-50 mt-2 origin-top-left left-0 rounded-xl shadow-xl"
-            style="background-color: var(--bg-surface); border: 1px solid var(--border-color);"
+            x-transition.opacity.duration.150ms
+            class="absolute left-0 z-50 mt-1.5 origin-top-left"
+            style="box-shadow: var(--overlay-shadow);"
         >
             <x-ui.calendar x-model="selected" />
         </div>
     </div>
 
-    @if($error)
-        <p class="text-xs text-red-400 mt-1.5">{{ $error }}</p>
-    @elseif($hint)
-        <p class="text-xs mt-1.5" style="color: var(--text-muted);">{{ $hint }}</p>
+    @if ($error)
+        <p class="text-xs text-(--c-danger-ink)">{{ $error }}</p>
+    @elseif ($hint)
+        <p class="text-xs text-(--text-muted)">{{ $hint }}</p>
     @endif
 </div>

@@ -1,42 +1,32 @@
+{{--
+    Trilha de navegação em caixa alta pequena (rótulo). O último item é a página atual.
+    <x-ui.breadcrumbs :items="[['label' => 'Painel', 'href' => route('dashboard')], ['label' => 'Usuários']]" />
+
+    items: lista de ['label' => texto, 'href' => url|null]
+--}}
 @props([
     'items' => [],
 ])
 
-<nav {{ $attributes->merge(['class' => 'flex']) }} aria-label="Breadcrumb">
-    <ol class="flex items-center gap-1.5 flex-wrap">
-        @foreach($items as $index => $item)
+<nav {{ $attributes->merge(['class' => 'flex']) }} aria-label="Trilha de navegação">
+    <ol class="flex flex-wrap items-center gap-x-1.5 gap-y-1">
+        @foreach ($items as $index => $item)
             @php
                 $isLast = $index === count($items) - 1;
-                $href = $item['href'] ?? null;
+                $href = $item['href'] ?? ($item['url'] ?? null);
                 $label = $item['label'] ?? '';
             @endphp
 
-            <li class="flex items-center gap-1.5">
-                @if($href && ! $isLast)
-                    <a
-                        href="{{ $href }}"
-                        class="text-sm font-medium transition-colors hover:underline"
-                        style="color: var(--text-secondary);"
-                        onmouseover="this.style.color='var(--text-primary)'"
-                        onmouseout="this.style.color='var(--text-secondary)'"
-                    >
-                        {{ $label }}
-                    </a>
+            <li class="flex items-center">
+                @if ($href && ! $isLast)
+                    <a href="{{ $href }}" class="label-caps !text-[10px] text-(--text-muted) transition-colors hover:text-(--accent-blue)">{{ $label }}</a>
                 @else
-                    <span
-                        class="text-sm font-semibold"
-                        style="color: var(--text-primary);"
-                        @if($isLast) aria-current="page" @endif
-                    >
-                        {{ $label }}
-                    </span>
+                    <span class="label-caps !text-[10px] text-(--text-primary)" @if ($isLast) aria-current="page" @endif>{{ $label }}</span>
                 @endif
             </li>
 
-            @unless($isLast)
-                <li class="flex items-center" aria-hidden="true">
-                    <x-ui.icon name="chevron-right" class="w-4 h-4" style="color: var(--text-muted);" />
-                </li>
+            @unless ($isLast)
+                <li class="flex items-center text-(--border-strong)" aria-hidden="true">/</li>
             @endunless
         @endforeach
     </ol>

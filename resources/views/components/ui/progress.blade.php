@@ -1,3 +1,11 @@
+{{--
+    Barra de progresso (valor/máximo em porcentagem). Trilho de filete, preenchimento reto.
+
+    <x-ui.progress :value="42" label="Meta" variant="success" size="md" />
+
+    value · max (100) · label (mostra rótulo e %) · size: sm | md (padrão) | lg
+    variant: default (azul) | gold | success | warning | danger · color: cor CSS livre (sobrepõe a variante)
+--}}
 @props([
     'value' => 0,
     'max' => 100,
@@ -17,39 +25,33 @@
         'md' => 'h-2.5',
         'lg' => 'h-4',
     ];
-
-    $variants = [
-        'default' => 'bg-gradient-to-r from-emerald-600 to-emerald-400',
-        'success' => 'bg-gradient-to-r from-emerald-600 to-emerald-400',
-        'warning' => 'bg-gradient-to-r from-amber-600 to-amber-400',
-        'danger' => 'bg-gradient-to-r from-red-600 to-red-400',
+    $fills = [
+        'default' => 'var(--accent-blue)',
+        'gold' => 'var(--accent-gold)',
+        'success' => 'var(--c-success)',
+        'warning' => 'var(--c-warning)',
+        'danger' => 'var(--c-danger)',
     ];
-
-    $trackClasses = trim(($sizes[$size] ?? $sizes['md']) . ' w-full rounded-full overflow-hidden');
-    $fillClasses = trim(($variants[$variant] ?? $variants['default']) . ' h-full rounded-full transition-all duration-500 ease-out');
+    $fill = $color ?? ($fills[$variant] ?? $fills['default']);
 @endphp
 
 <div {{ $attributes->only('class')->merge(['class' => 'w-full']) }}>
-    @if($label)
-        <div class="flex items-center justify-between gap-2 mb-1.5">
-            <span class="text-sm font-medium" style="color: var(--text-secondary);">
-                {{ $label }}
-            </span>
-            <span class="text-sm font-semibold tabular-nums" style="color: var(--text-primary);">
-                {{ $percentage }}%
-            </span>
+    @if ($label)
+        <div class="mb-1.5 flex items-center justify-between gap-2">
+            <span class="label-caps text-(--text-secondary)">{{ $label }}</span>
+            <span class="num text-xs text-(--text-primary)">{{ $percentage }}%</span>
         </div>
     @endif
 
     <div
         {{ $attributes->except('class') }}
-        class="{{ $trackClasses }}"
-        style="background-color: var(--bg-elevated);"
+        class="{{ $sizes[$size] ?? $sizes['md'] }} w-full overflow-hidden border border-(--border-color) bg-(--bg-elevated)"
         role="progressbar"
         aria-valuenow="{{ $value }}"
         aria-valuemin="0"
         aria-valuemax="{{ $max }}"
+        @if ($label) aria-label="{{ $label }}" @endif
     >
-        <div class="{{ $color ? 'h-full rounded-full transition-all duration-500 ease-out' : $fillClasses }}" style="width: {{ $percentage }}%; {{ $color ? "background-color: {$color};" : '' }}"></div>
+        <div class="h-full transition-[width] duration-500 ease-out" style="width: {{ $percentage }}%; background-color: {{ $fill }};"></div>
     </div>
 </div>

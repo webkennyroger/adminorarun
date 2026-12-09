@@ -10,8 +10,8 @@
 
                     const id = Date.now() + Math.random();
                     const type = data.type || 'success';
-                    const bgClasses = { success: 'bg-green-500', info: 'bg-blue-500', warning: 'bg-yellow-500', error: 'bg-red-500', custom: 'bg-orange-500' };
-                    const textClasses = { success: 'text-green-500', info: 'text-blue-500', warning: 'text-yellow-500', error: 'text-red-500', custom: 'text-orange-500' };
+                    const bgClasses = { success: 'bg-(--c-success)', info: 'bg-(--accent-blue)', warning: 'bg-(--c-warning)', error: 'bg-(--c-danger)', custom: 'bg-(--c-warning)' };
+                    const textClasses = { success: 'text-(--c-success-ink)', info: 'text-(--accent-blue)', warning: 'text-(--c-warning-ink)', error: 'text-(--c-danger-ink)', custom: 'text-(--c-warning-ink)' };
                     const defaultTitles = { success: 'Sucesso!', info: 'Informação', warning: 'Atenção!', error: 'Erro!', custom: 'Atenção' };
 
                     let normalizedType = type;
@@ -55,11 +55,11 @@
                 x-transition:enter-start="translate-y-2 opacity-0" x-transition:enter-end="translate-y-0 opacity-100"
                 x-transition:leave="transition ease-in duration-100" x-transition:leave-start="opacity-100"
                 x-transition:leave-end="opacity-0" x-transition:leave-end="opacity-0"
-                class="pointer-events-auto w-full overflow-hidden rounded-lg shadow-lg bg-white dark:bg-zinc-800 ring-1 ring-black ring-opacity-5">
+                class="chamfer-sm pointer-events-auto w-full shadow-(--overlay-shadow)">
                 <div class="p-4">
                     <div class="flex items-start">
                         <div class="shrink-0">
-                            <div class="rounded-lg p-2" :class="toast.bgClass">
+                            <div class="p-2" :class="toast.bgClass">
                                 <!-- Success Icon -->
                                 <svg x-show="toast.type === 'success'" class="h-5 w-5 text-white" fill="none"
                                     stroke="currentColor" viewBox="0 0 24 24">
@@ -87,11 +87,11 @@
                             </div>
                         </div>
                         <div class="ml-3 w-0 flex-1 pt-0.5">
-                            <p class="text-sm font-medium" :class="toast.textClass" x-text="toast.title"></p>
-                            <p class="mt-1 text-sm text-zinc-600 dark:text-zinc-300" x-text="toast.message"></p>
+                            <p class="label-caps" :class="toast.textClass" x-text="toast.title"></p>
+                            <p class="mt-1 text-[13px] text-(--text-secondary)" x-text="toast.message"></p>
                         </div>
                         <button @click="removeToast(toast.id)"
-                            class="ml-4 shrink-0 text-zinc-400 hover:text-zinc-500 dark:hover:text-zinc-300">
+                            class="ml-4 shrink-0 text-(--text-muted) hover:text-(--text-primary)">
                             <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
                                     d="M6 18L18 6M6 6l12 12" />

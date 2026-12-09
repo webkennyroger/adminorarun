@@ -1,3 +1,10 @@
+{{--
+    Botão de rádio com rótulo (círculo de filete; marcado = ponto ouro). Use dentro de <x-ui.radio-group>.
+
+    <x-ui.radio label="Diário" value="daily" wire:model="frequency" description="Todo dia" />
+
+    label (ou o slot) · value · description · error · checked
+--}}
 @props([
     'label' => null,
     'description' => null,
@@ -6,43 +13,30 @@
     'checked' => false,
 ])
 
-@php
-    $hasError = filled($error);
-    $boxBorder = $hasError ? 'border-red-500/50' : 'border-[var(--border-color)]';
-@endphp
-
 <div>
-    <label class="inline-flex items-start gap-3 cursor-pointer select-none">
-        <span class="relative inline-flex h-5 w-5 shrink-0 mt-0.5">
+    <label class="inline-flex cursor-pointer select-none items-start gap-3">
+        <span class="relative mt-0.5 inline-flex size-[1.0625rem] shrink-0">
             <input
                 type="radio"
-                @if(! is_null($value)) value="{{ $value }}" @endif
+                @if (! is_null($value)) value="{{ $value }}" @endif
                 @checked($checked)
                 {{ $attributes->merge(['class' => 'peer sr-only']) }}
             />
-
-            <span
-                class="absolute inset-0 rounded-full border bg-[var(--bg-input)] {{ $boxBorder }} transition-colors duration-150 peer-checked:border-emerald-500 peer-focus-visible:ring-2 peer-focus-visible:ring-emerald-500/40"
-                aria-hidden="true"
-            ></span>
-
-            <span
-                class="absolute inset-0 m-auto h-2.5 w-2.5 rounded-full bg-emerald-500 opacity-0 scale-50 transition-all duration-150 peer-checked:opacity-100 peer-checked:scale-100"
-                aria-hidden="true"
-            ></span>
+            <span class="absolute inset-0 rounded-full border bg-(--bg-input) transition-colors duration-150 {{ $error ? 'border-(--c-danger)' : 'border-(--border-input)' }} peer-checked:border-(--accent-gold-edge) peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-(--focus-ring)" aria-hidden="true"></span>
+            <span class="absolute inset-0 m-auto size-2 scale-50 rounded-full bg-(--accent-gold) opacity-0 transition-all duration-150 peer-checked:scale-100 peer-checked:opacity-100" aria-hidden="true"></span>
         </span>
 
-        @if($label || $slot->isNotEmpty())
-            <span class="text-sm leading-5">
-                <span class="block font-medium" style="color: var(--text-primary);">{{ $label ?? $slot }}</span>
-                @if($description)
-                    <span class="block mt-0.5" style="color: var(--text-muted);">{{ $description }}</span>
+        @if ($label || $slot->isNotEmpty())
+            <span class="text-[13px] leading-5">
+                <span class="block font-medium text-(--text-primary)">{{ $label ?? $slot }}</span>
+                @if ($description)
+                    <span class="mt-0.5 block text-xs text-(--text-muted)">{{ $description }}</span>
                 @endif
             </span>
         @endif
     </label>
 
-    @if($error)
-        <p class="text-xs text-red-400 mt-1.5 ml-8">{{ $error }}</p>
+    @if ($error)
+        <p class="ml-[1.9375rem] mt-1.5 text-xs text-(--c-danger-ink)">{{ $error }}</p>
     @endif
 </div>

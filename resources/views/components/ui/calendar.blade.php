@@ -76,12 +76,12 @@
         </label>
     @endif
 
-    <div class="rounded-xl p-3" style="background-color: var(--bg-surface); border: 1px solid var(--border-color);">
+    <div class="p-3" style="background-color: var(--bg-surface); border: 1px solid var(--border-color);">
         <div class="flex items-center justify-between mb-3">
             <button
                 type="button"
                 @click="prevMonth()"
-                class="p-1.5 rounded-lg transition-colors duration-150 hover:bg-[var(--bg-hover)]"
+                class="p-1.5  transition-colors duration-150 hover:bg-[var(--bg-hover)]"
                 style="color: var(--text-secondary);"
                 aria-label="Mês anterior"
             >
@@ -93,7 +93,7 @@
             <button
                 type="button"
                 @click="nextMonth()"
-                class="p-1.5 rounded-lg transition-colors duration-150 hover:bg-[var(--bg-hover)]"
+                class="p-1.5  transition-colors duration-150 hover:bg-[var(--bg-hover)]"
                 style="color: var(--text-secondary);"
                 aria-label="Próximo mês"
             >
@@ -120,8 +120,8 @@
                             x-show="day !== null"
                             @click="select(day)"
                             x-text="day"
-                            class="w-full h-full rounded-lg text-sm flex items-center justify-center transition-colors duration-150"
-                            :class="isSelected(day) ? 'bg-emerald-500 text-white font-semibold' : (isToday(day) ? 'font-semibold' : '')"
+                            class="w-full h-full  text-sm flex items-center justify-center transition-colors duration-150"
+                            :class="isSelected(day) ? 'bg-(--accent-gold) text-(--text-on-gold) font-semibold' : (isToday(day) ? 'font-semibold' : '')"
                             :style="isSelected(day) ? '' : (isToday(day) ? 'border: 1px solid var(--border-color); color: var(--text-primary);' : 'color: var(--text-secondary);')"
                         ></button>
                     </div>

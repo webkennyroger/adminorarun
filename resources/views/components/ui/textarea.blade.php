@@ -1,3 +1,11 @@
+{{--
+    Área de texto multilinha (rótulo + textarea + erro/dica), mesmo visual do x-ui.input. Use só para dado técnico
+    ou texto curto; descrição longa usa x-admin.rich-field (editor).
+
+    <x-ui.textarea label="Mensagem" wire:model="message" rows="4" :error="$errors->first('message')" />
+
+    label · error · hint · rows (4)
+--}}
 @props([
     'label' => null,
     'error' => null,
@@ -5,25 +13,25 @@
     'rows' => 4,
 ])
 
+@php
+    $id = $attributes->get('id') ?? 'txt-'.substr(md5(($attributes->get('name') ?? '').($attributes->wire('model')->value() ?? '').$label), 0, 8);
+@endphp
+
 <div class="space-y-1.5">
-    @if($label)
-        <label class="block text-sm font-medium" style="color: var(--text-secondary);">
-            {{ $label }}
-        </label>
+    @if ($label)
+        <label for="{{ $id }}" class="label-caps block text-(--text-secondary)">{{ $label }}</label>
     @endif
 
     <textarea
+        id="{{ $id }}"
         rows="{{ $rows }}"
-        {{ $attributes->merge([
-            'class' => 'w-full rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500/40 focus:border-emerald-500 transition-all duration-200 px-4 py-2.5 text-sm resize-y ' .
-                ($error ? 'border-red-500/50 focus:ring-red-500/40' : '')
-        ]) }}
-        style="background-color: var(--bg-input); border: 1px solid {{ $error ? 'rgba(239, 68, 68, 0.5)' : 'var(--border-color)' }}; color: var(--text-primary);"
+        @if ($error) aria-invalid="true" @endif
+        {{ $attributes->merge(['class' => 'field-control '.($error ? 'is-invalid' : '')]) }}
     >{{ $slot }}</textarea>
 
-    @if($error)
-        <p class="text-xs text-red-400 mt-1.5">{{ $error }}</p>
-    @elseif($hint)
-        <p class="text-xs mt-1.5" style="color: var(--text-muted);">{{ $hint }}</p>
+    @if ($error)
+        <p class="text-xs text-(--c-danger-ink)">{{ $error }}</p>
+    @elseif ($hint)
+        <p class="text-xs text-(--text-muted)">{{ $hint }}</p>
     @endif
 </div>

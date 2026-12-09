@@ -1,3 +1,9 @@
+{{--
+    Envoltório de campo (rótulo + conteúdo + erro/dica) para controles que não são x-ui.input.
+    <x-ui.field label="Cor" :error="$errors->first('color')" badge="opcional"> ...controle... </x-ui.field>
+
+    label · for (id do controle) · badge (nota curta ao lado do rótulo) · error · hint
+--}}
 @props([
     'label' => null,
     'badge' => null,
@@ -7,25 +13,20 @@
 ])
 
 <div {{ $attributes->merge(['class' => 'space-y-1.5']) }}>
-    @if($label)
+    @if ($label)
         <div class="flex items-center justify-between gap-2">
-            <label @if($for) for="{{ $for }}" @endif class="block text-sm font-medium" style="color: var(--text-secondary);">
-                {{ $label }}
-            </label>
-
-            @if($badge)
-                <span class="text-xs px-1.5 py-0.5 rounded-md" style="background-color: var(--bg-elevated); color: var(--text-muted);">
-                    {{ $badge }}
-                </span>
+            <label @if ($for) for="{{ $for }}" @endif class="label-caps block text-(--text-secondary)">{{ $label }}</label>
+            @if ($badge)
+                <span class="label-caps !text-[10px] text-(--text-muted)">{{ $badge }}</span>
             @endif
         </div>
     @endif
 
     {{ $slot }}
 
-    @if($error)
-        <p class="text-xs text-red-400 mt-1.5">{{ $error }}</p>
-    @elseif($hint)
-        <p class="text-xs mt-1.5" style="color: var(--text-muted);">{{ $hint }}</p>
+    @if ($error)
+        <p class="text-xs text-(--c-danger-ink)">{{ $error }}</p>
+    @elseif ($hint)
+        <p class="text-xs text-(--text-muted)">{{ $hint }}</p>
     @endif
 </div>

@@ -1,3 +1,11 @@
+{{--
+    Caixa de seleção com rótulo (quadrada; marcada = ouro). Controlada por fora (wire:model / wire:click).
+    Em linhas de tabela use x-ui.table-checkbox.
+
+    <x-ui.checkbox label="Lembrar de mim" wire:model="remember" description="Neste aparelho" :error="$errors->first('remember')" />
+
+    label (ou o slot) · description / hint (apoio curto) · error · checked
+--}}
 @props([
     'label' => null,
     'description' => null,
@@ -8,41 +16,23 @@
 
 @php
     $help = $description ?? $hint;
-    $hasError = filled($error);
-    $boxBorder = $hasError ? 'border-red-500/50' : 'border-[var(--border-color)]';
 @endphp
 
 <div>
-    <label class="inline-flex items-start gap-3 cursor-pointer select-none">
-        <span class="relative inline-flex h-5 w-5 shrink-0 mt-0.5">
-            <input
-                type="checkbox"
-                @checked($checked)
-                {{ $attributes->merge(['class' => 'peer sr-only']) }}
-            />
+    <label class="inline-flex cursor-pointer select-none items-start gap-3">
+        <input type="checkbox" @checked($checked) {{ $attributes->merge(['class' => 'check-box mt-0.5 '.($error ? '!border-(--c-danger)' : '')]) }} />
 
-            <span
-                class="absolute inset-0 rounded-md border bg-[var(--bg-input)] {{ $boxBorder }} transition-colors duration-150 peer-checked:bg-emerald-500 peer-checked:border-emerald-500 peer-focus-visible:ring-2 peer-focus-visible:ring-emerald-500/40"
-                aria-hidden="true"
-            ></span>
-
-            <x-ui.icon
-                name="check"
-                class="absolute inset-0 m-auto w-3.5 h-3.5 text-white opacity-0 scale-75 transition-all duration-150 peer-checked:opacity-100 peer-checked:scale-100"
-            />
-        </span>
-
-        @if($label || $slot->isNotEmpty())
-            <span class="text-sm leading-5">
-                <span class="block font-medium" style="color: var(--text-primary);">{{ $label ?? $slot }}</span>
-                @if($help)
-                    <span class="block mt-0.5" style="color: var(--text-muted);">{{ $help }}</span>
+        @if ($label || $slot->isNotEmpty())
+            <span class="text-[13px] leading-5">
+                <span class="block font-medium text-(--text-primary)">{{ $label ?? $slot }}</span>
+                @if ($help)
+                    <span class="mt-0.5 block text-xs text-(--text-muted)">{{ $help }}</span>
                 @endif
             </span>
         @endif
     </label>
 
-    @if($error)
-        <p class="text-xs text-red-400 mt-1.5 ml-8">{{ $error }}</p>
+    @if ($error)
+        <p class="ml-[1.9375rem] mt-1.5 text-xs text-(--c-danger-ink)">{{ $error }}</p>
     @endif
 </div>

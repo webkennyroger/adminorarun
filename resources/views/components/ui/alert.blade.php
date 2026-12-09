@@ -1,3 +1,13 @@
+{{--
+    Aviso em linha, com ícone e fundo suave, filete de 1px na cor do estado (sem barra lateral).
+
+    <x-ui.alert variant="success" dismissible>Salvo com sucesso.</x-ui.alert>
+    <x-ui.alert variant="danger" title="Não foi possível salvar">Verifique os campos.</x-ui.alert>
+
+    variant: info (padrão) | success | warning | danger
+    title: linha em destaque · dismissible: botão de fechar
+    icon: nome de x-ui.icon, ou SVG <path> livre (legado)
+--}}
 @props([
     'variant' => 'info',
     'title' => null,
@@ -6,52 +16,45 @@
 ])
 
 @php
-    $base = 'rounded-xl border p-4 flex items-start gap-3';
-
     $variants = [
-        'info' => 'bg-blue-500/10 border-blue-500/30 text-blue-400',
-        'success' => 'bg-emerald-500/10 border-emerald-500/30 text-emerald-400',
-        'warning' => 'bg-amber-500/10 border-amber-500/30 text-amber-400',
-        'danger' => 'bg-red-500/10 border-red-500/30 text-red-400',
+        'info' => 'bg-(--accent-blue-soft) border-[color-mix(in_srgb,var(--accent-blue)_45%,transparent)] text-(--accent-blue)',
+        'success' => 'bg-(--c-success-soft) border-[color-mix(in_srgb,var(--c-success)_45%,transparent)] text-(--c-success-ink)',
+        'warning' => 'bg-(--c-warning-soft) border-[color-mix(in_srgb,var(--c-warning)_50%,transparent)] text-(--c-warning-ink)',
+        'danger' => 'bg-(--c-danger-soft) border-[color-mix(in_srgb,var(--c-danger)_50%,transparent)] text-(--c-danger-ink)',
     ];
-
     $icons = [
-        'info' => '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>',
-        'success' => '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/>',
-        'warning' => '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>',
-        'danger' => '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>',
+        'info' => 'information-circle',
+        'success' => 'check-circle',
+        'warning' => 'exclamation-triangle',
+        'danger' => 'x-circle',
     ];
-
-    $classes = $base . ' ' . ($variants[$variant] ?? $variants['info']);
+    $rawSvg = $icon && str_contains($icon, '<');
+    $iconName = ($icon && ! $rawSvg) ? $icon : ($icons[$variant] ?? $icons['info']);
 @endphp
 
 <div
     x-data="{ show: true }"
     x-show="show"
-    x-transition:enter="transition ease-out duration-300"
-    x-transition:enter-start="opacity-0 -translate-y-2"
-    x-transition:enter-end="opacity-100 translate-y-0"
-    x-transition:leave="transition ease-in duration-200"
-    x-transition:leave-start="opacity-100"
-    x-transition:leave-end="opacity-0"
-    {{ $attributes->merge(['class' => $classes]) }}
+    x-transition.opacity.duration.200ms
+    role="alert"
+    {{ $attributes->merge(['class' => 'flex items-start gap-3 border p-3.5 '.($variants[$variant] ?? $variants['info'])]) }}
 >
-    <svg class="w-5 h-5 shrink-0 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-        {!! $icon ?? ($icons[$variant] ?? $icons['info']) !!}
-    </svg>
-    <div class="flex-1 min-w-0">
-        @if($title)
-            <p class="font-semibold text-sm">{{ $title }}</p>
+    @if ($rawSvg)
+        <svg class="size-5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">{!! $icon !!}</svg>
+    @else
+        <x-ui.icon :name="$iconName" class="size-5 shrink-0" />
+    @endif
+    <div class="min-w-0 flex-1">
+        @if ($title)
+            <p class="label-caps">{{ $title }}</p>
         @endif
-        <div class="text-sm {{ $title ? 'mt-1 opacity-80' : '' }}">
+        <div class="text-[13px] leading-relaxed text-(--text-primary) {{ $title ? 'mt-1' : '' }}">
             {{ $slot }}
         </div>
     </div>
-    @if($dismissible)
-        <button @click="show = false" class="shrink-0 p-1 rounded-lg hover:bg-white/10 transition-colors">
-            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>
-            </svg>
+    @if ($dismissible)
+        <button type="button" @click="show = false" class="shrink-0 p-1 text-(--text-secondary) hover:text-(--text-primary)" aria-label="Fechar aviso">
+            <x-ui.icon name="x-mark" class="size-4" />
         </button>
     @endif
 </div>

@@ -1,44 +1,52 @@
+{{--
+    Abas que trocam o conteúdo no cliente (Alpine). Cada aba é um item de "tabs" e o conteúdo vem em slots nomeados
+    com o mesmo "name". Aba ativa = filete ouro embaixo. Para filtrar no servidor use x-admin.filter-tabs; para
+    páginas irmãs com rota própria use config/admin_tabs.php (desenhadas pelo x-admin.page-header).
+
+    <x-ui.tabs :tabs="[['name' => 'info', 'label' => 'Dados', 'icon' => 'user', 'count' => 3], ['name' => 'log', 'label' => 'Histórico']]" active="info">
+        <x-slot:info> ... </x-slot:info>
+        <x-slot:log> ... </x-slot:log>
+    </x-ui.tabs>
+
+    tabs: lista de ['name', 'label', 'icon'?, 'count'?] · active: name da aba aberta (a primeira, por padrão)
+--}}
 @props([
     'tabs' => [],
     'active' => null,
 ])
 
 <div x-data="{ activeTab: '{{ $active ?? ($tabs[0]['name'] ?? '') }}' }" class="w-full">
-    <!-- Tab Headers -->
-    <div class="mb-6" style="border-bottom: 1px solid var(--border-color);">
-        <nav class="flex space-x-1 -mb-px" aria-label="Tabs">
-            @foreach($tabs as $tab)
+    <div class="mb-6 hairline">
+        <nav class="-mb-px flex flex-wrap gap-x-7" aria-label="Seções" role="tablist">
+            @foreach ($tabs as $tab)
                 <button
+                    type="button"
+                    role="tab"
                     @click="activeTab = '{{ $tab['name'] }}'"
-                    :class="activeTab === '{{ $tab['name'] }}' ? 'border-emerald-500 text-emerald-400' : 'border-transparent'"
-                    class="px-4 py-2.5 text-sm font-medium border-b-2 transition-colors duration-200"
-                    style="color: var(--text-secondary);"
+                    :aria-selected="activeTab === '{{ $tab['name'] }}'"
+                    :class="activeTab === '{{ $tab['name'] }}' ? 'border-(--accent-gold) text-(--text-primary)' : 'border-transparent text-(--text-muted) hover:text-(--text-primary)'"
+                    class="label-caps inline-flex items-center gap-2 border-b-2 pb-3 transition-colors"
                 >
-                    @if(isset($tab['icon']))
-                        <x-ui.icon :name="$tab['icon']" class="w-4 h-4 inline -mt-0.5 mr-1.5" />
+                    @if (isset($tab['icon']))
+                        <x-ui.icon :name="$tab['icon']" class="size-4" />
                     @endif
                     {{ $tab['label'] ?? $tab['name'] }}
-                    @if(isset($tab['count']))
-                        <span class="ml-2 px-2 py-0.5 rounded-full text-xs" style="background-color: var(--bg-elevated); color: var(--text-muted);">
-                            {{ $tab['count'] }}
-                        </span>
+                    @if (isset($tab['count']))
+                        <span class="tnum bg-(--bg-elevated) px-1.5 text-[10px] text-(--text-secondary)">{{ $tab['count'] }}</span>
                     @endif
                 </button>
             @endforeach
         </nav>
     </div>
 
-    <!-- Tab Panels -->
     <div>
-        @foreach($tabs as $tab)
+        @foreach ($tabs as $tab)
             <div
                 x-show="activeTab === '{{ $tab['name'] }}'"
                 x-cloak
-                x-transition:enter="transition ease-out duration-200"
-                x-transition:enter-start="opacity-0"
-                x-transition:enter-end="opacity-100"
+                role="tabpanel"
             >
-                @if(isset(${$tab['name']}))
+                @if (isset(${$tab['name']}))
                     {{ ${$tab['name']} }}
                 @endif
             </div>
