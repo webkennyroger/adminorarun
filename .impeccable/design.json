@@ -1,0 +1,149 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-09T00:00:00-03:00",
+  "title": "Design System: Ora Run Admin",
+  "extensions": {
+    "colorMeta": {
+      "gold": { "role": "primary", "displayName": "Ouro de Ação", "canonical": "#c19a3d", "tonalRamp": ["#2a2208", "#4a3712", "#664c17", "#85641c", "#a47f28", "#c19a3d", "#e2c477", "#fbf5e1"] },
+      "fold-blue": { "role": "secondary", "displayName": "Azul Fold", "canonical": "#3a6bd0", "tonalRamp": ["#111f3f", "#1a305f", "#264790", "#2f58b3", "#3a6bd0", "#6b93e6", "#b3c8f1", "#e8eefb"] },
+      "ground": { "role": "neutral", "displayName": "Papel Ground", "canonical": "#f4f4f1", "tonalRamp": ["#101114", "#22242a", "#4a4c54", "#6b6d75", "#a3a5ac", "#d8d8d2", "#e9e9e4", "#f4f4f1"] },
+      "panel": { "role": "neutral", "displayName": "Papel Painel", "canonical": "#fbfbf9", "tonalRamp": ["#16171b", "#34363d", "#6b6d75", "#a3a5ac", "#d8d8d2", "#e9e9e4", "#f4f4f1", "#fbfbf9"] },
+      "ink": { "role": "neutral", "displayName": "Tinta", "canonical": "#15161a", "tonalRamp": ["#101114", "#16171b", "#22242a", "#34363d", "#4a4c54", "#6b6d75", "#a3a5ac", "#d8d8d2"] },
+      "success": { "role": "state", "displayName": "Sucesso", "canonical": "#2f8f5b", "tonalRamp": ["#0a2418", "#133d29", "#1f6240", "#2f8f5b", "#4aa877", "#78c19b", "#d3ecdf", "#ebf6f0"] },
+      "warning": { "role": "state", "displayName": "Aviso", "canonical": "#b8741a", "tonalRamp": ["#2c1a06", "#4d300d", "#7c4c11", "#b8741a", "#d4933a", "#e6b254", "#f9e5bf", "#fdf4e3"] },
+      "danger": { "role": "state", "displayName": "Perigo", "canonical": "#c93a3a", "tonalRamp": ["#380d0d", "#5f1a1a", "#912626", "#c93a3a", "#da6262", "#e98f8f", "#fadcdc", "#fdf1f1"] },
+      "dark-ground": { "role": "neutral", "displayName": "Grafite (escuro)", "canonical": "#101114", "tonalRamp": ["#101114", "#16171b", "#1d1f24", "#2a2c33", "#3d404a", "#62656f", "#8a8d96", "#ececea"] }
+    },
+    "typographyMeta": {
+      "display": { "displayName": "Display", "purpose": "Título h1 de cada página, em Chakra Petch 700 itálico caixa alta." },
+      "display-numeral": { "displayName": "Numeral grande", "purpose": "Total do cartão de métrica." },
+      "title": { "displayName": "Título", "purpose": "Título de modal e da marca." },
+      "body": { "displayName": "Corpo", "purpose": "Texto corrido, menu e células, em JetBrains Mono 13px." },
+      "data": { "displayName": "Dado", "purpose": "Números de status em azul, mono tabular." },
+      "label": { "displayName": "Rótulo", "purpose": "Cabeçalhos de tabela, títulos de card, abas, botões e badges em caixa alta." }
+    },
+    "shadows": [
+      { "name": "overlay", "value": "0 18px 40px -12px rgba(21,22,26,0.28), 0 2px 6px rgba(21,22,26,0.08)", "purpose": "Menus suspensos e modais; no escuro troca por 0 18px 40px -12px rgba(0,0,0,0.7), 0 0 0 1px #2a2c33." },
+      { "name": "tooltip", "value": "0 8px 20px -6px rgba(16,17,20,0.25)", "purpose": "Tooltip em tinta com texto de papel." },
+      { "name": "field-focus", "value": "0 0 0 1px var(--focus-ring)", "purpose": "Anel de 1px do campo em foco; erro usa var(--c-danger)." }
+    ],
+    "motion": [
+      { "name": "state-fast", "value": "0.12s ease", "purpose": "Hover de linha de tabela e caixa de seleção." },
+      { "name": "state-standard", "value": "0.15s ease", "purpose": "Hover de botão, campo e camadas do chanfro." },
+      { "name": "theme-switch", "value": "0.2s ease", "purpose": "Troca claro/escuro (cor de fundo, borda e texto)." },
+      { "name": "drawer", "value": "200ms ease-out", "purpose": "Gaveta e trilho do menu lateral." },
+      { "name": "reduced-motion", "value": "0.01ms", "purpose": "prefers-reduced-motion zera animações e transições." }
+    ],
+    "breakpoints": [
+      { "name": "2xsm", "value": "375px" },
+      { "name": "xsm", "value": "425px" },
+      { "name": "sm", "value": "640px" },
+      { "name": "md", "value": "768px" },
+      { "name": "lg", "value": "1024px" },
+      { "name": "xl", "value": "1280px" },
+      { "name": "2xl", "value": "1536px" },
+      { "name": "3xl", "value": "2000px" }
+    ]
+  },
+  "components": [
+    {
+      "name": "Botão primário",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "Ação principal da tela, ouro com chanfro, canto superior direito.",
+      "html": "<button class=\"ds-btn-primary\">Novo usuário</button>",
+      "css": ".ds-btn-primary { height: 40px; padding: 0 22px; border: 0; cursor: pointer; font: 600 0.6875rem/1 'JetBrains Mono Variable', ui-monospace, monospace; letter-spacing: 0.14em; text-transform: uppercase; color: #2a2208; background: linear-gradient(100deg, #c19a3d 0%, #d9b866 100%); clip-path: polygon(8px 0, 100% 0, 100% calc(100% - 8px), calc(100% - 8px) 100%, 0 100%, 0 8px); transition: filter 0.15s ease; } .ds-btn-primary:hover { filter: brightness(1.06) saturate(1.05); } .ds-btn-primary:active { filter: brightness(0.94); } .ds-btn-primary:focus-visible { outline: 2px solid #3a6bd0; outline-offset: 2px; }"
+    },
+    {
+      "name": "Botão secundário",
+      "kind": "button",
+      "refersTo": "button-secondary",
+      "description": "Ação secundária: contorno e rótulo azuis sobre painel.",
+      "html": "<button class=\"ds-btn-secondary\"><span>Filtrar</span></button>",
+      "css": ".ds-btn-secondary { position: relative; isolation: isolate; height: 40px; padding: 0 22px; border: 0; background: transparent; cursor: pointer; font: 600 0.6875rem/1 'JetBrains Mono Variable', ui-monospace, monospace; letter-spacing: 0.14em; text-transform: uppercase; color: #3a6bd0; } .ds-btn-secondary::before, .ds-btn-secondary::after { content: ''; position: absolute; z-index: -1; clip-path: polygon(8px 0, 100% 0, 100% calc(100% - 8px), calc(100% - 8px) 100%, 0 100%, 0 8px); } .ds-btn-secondary::before { inset: 0; background: #3a6bd0; } .ds-btn-secondary::after { inset: 1px; background: #fbfbf9; clip-path: polygon(7.4px 0, 100% 0, 100% calc(100% - 7.4px), calc(100% - 7.4px) 100%, 0 100%, 0 7.4px); transition: background 0.15s ease; } .ds-btn-secondary:hover::after { background: #e8eefb; } .ds-btn-secondary:focus-visible { outline: 2px solid #3a6bd0; outline-offset: 2px; }"
+    },
+    {
+      "name": "Campo de texto",
+      "kind": "input",
+      "refersTo": "field",
+      "description": "Campo branco de quina viva com foco azul de 1px.",
+      "html": "<input class=\"ds-input\" type=\"text\" placeholder=\"Buscar usuário\">",
+      "css": ".ds-input { display: block; width: 260px; min-height: 40px; padding: 8px 12px; font: 400 0.8125rem/1.5 'JetBrains Mono Variable', ui-monospace, monospace; color: #15161a; background: #ffffff; border: 1px solid #94969f; border-radius: 0; outline: none; transition: border-color 0.15s ease, box-shadow 0.15s ease; } .ds-input::placeholder { color: #6b6d75; } .ds-input:hover:not(:focus) { border-color: #6b6d75; } .ds-input:focus, .ds-input:focus-visible { border-color: #3a6bd0; box-shadow: 0 0 0 1px #3a6bd0; }"
+    },
+    {
+      "name": "Item de menu lateral",
+      "kind": "nav",
+      "refersTo": "sidebar",
+      "description": "Item numerado do menu; o ativo ganha fundo azul suave e triângulo ouro no canto.",
+      "html": "<nav class=\"ds-nav\"><a class=\"ds-nav-item\" href=\"#\"><span>01</span>Painel</a><a class=\"ds-nav-item is-active\" href=\"#\"><span>02</span>Usuários<i></i></a></nav>",
+      "css": ".ds-nav { width: 240px; background: #fbfbf9; padding: 12px; } .ds-nav-item { position: relative; display: flex; align-items: center; gap: 12px; height: 40px; padding: 0 12px; font: 400 13px 'JetBrains Mono Variable', ui-monospace, monospace; color: #4a4c54; text-decoration: none; transition: background-color 0.15s ease, color 0.15s ease; } .ds-nav-item span { width: 24px; font-size: 11px; font-weight: 500; color: #6b6d75; font-variant-numeric: tabular-nums; } .ds-nav-item:hover { background: rgba(58,107,208,0.07); color: #15161a; } .ds-nav-item:focus-visible { outline: 2px solid #3a6bd0; outline-offset: -2px; } .ds-nav-item.is-active { background: rgba(58,107,208,0.07); color: #15161a; font-weight: 600; } .ds-nav-item.is-active span { color: #3a6bd0; } .ds-nav-item i { position: absolute; top: 0; right: 0; width: 7px; height: 7px; background: #c19a3d; clip-path: polygon(0 0, 100% 0, 100% 100%); }"
+    },
+    {
+      "name": "Badge de estado",
+      "kind": "chip",
+      "refersTo": "badge",
+      "description": "Etiqueta quadrada em caixa alta; variantes por estado.",
+      "html": "<span class=\"ds-badge ds-badge-success\">Ativo</span> <span class=\"ds-badge ds-badge-warning\">Pendente</span> <span class=\"ds-badge ds-badge-danger\">Bloqueado</span>",
+      "css": ".ds-badge { display: inline-flex; align-items: center; padding: 4px 10px; font: 600 10px/1.3 'JetBrains Mono Variable', ui-monospace, monospace; letter-spacing: 0.14em; text-transform: uppercase; border: 1px solid; white-space: nowrap; } .ds-badge-success { background: #e6f4ec; color: #26784b; border-color: rgba(47,143,91,0.4); } .ds-badge-warning { background: #faefd9; color: #8f5a12; border-color: rgba(184,116,26,0.45); } .ds-badge-danger { background: #fbe9e9; color: #a82f2f; border-color: rgba(201,58,58,0.45); }"
+    },
+    {
+      "name": "Card chanfrado",
+      "kind": "card",
+      "refersTo": "card",
+      "description": "Painel com filete de 1px e canto cortado, sem sombra; título em rótulo.",
+      "html": "<div class=\"ds-card\"><h3>Resumo</h3><p>Conteúdo do painel em mono 13px.</p></div>",
+      "css": ".ds-card { position: relative; isolation: isolate; width: 300px; color: #15161a; font: 400 13px/1.6 'JetBrains Mono Variable', ui-monospace, monospace; } .ds-card::before, .ds-card::after { content: ''; position: absolute; z-index: -1; } .ds-card::before { inset: 0; background: #d8d8d2; clip-path: polygon(8px 0, 100% 0, 100% calc(100% - 8px), calc(100% - 8px) 100%, 0 100%, 0 8px); } .ds-card::after { inset: 1px; background: #fbfbf9; clip-path: polygon(7.4px 0, 100% 0, 100% calc(100% - 7.4px), calc(100% - 7.4px) 100%, 0 100%, 0 7.4px); } .ds-card h3 { margin: 0; padding: 12px 20px; font-size: 0.6875rem; font-weight: 600; letter-spacing: 0.14em; text-transform: uppercase; color: #4a4c54; border-bottom: 1px solid #d8d8d2; } .ds-card p { margin: 0; padding: 20px; }"
+    },
+    {
+      "name": "Cabeçalho de página",
+      "kind": "custom",
+      "refersTo": "typography.display",
+      "description": "Título display em itálico caixa alta, ação ouro à direita e régua azul curta no pé.",
+      "html": "<header class=\"ds-ph\"><div class=\"ds-ph-row\"><h1>Usuários</h1><button class=\"ds-ph-act\">Novo usuário</button></div><div class=\"ds-ph-rule\"></div></header>",
+      "css": ".ds-ph { width: 480px; } .ds-ph-row { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; } .ds-ph h1 { margin: 0; font-family: 'Chakra Petch', 'JetBrains Mono Variable', sans-serif; font-style: italic; font-weight: 700; font-size: 2.125rem; line-height: 1; letter-spacing: 0.02em; text-transform: uppercase; color: #15161a; } .ds-ph-act { height: 40px; padding: 0 22px; border: 0; cursor: pointer; font: 600 0.6875rem/1 'JetBrains Mono Variable', monospace; letter-spacing: 0.14em; text-transform: uppercase; color: #2a2208; background: linear-gradient(100deg, #c19a3d, #d9b866); clip-path: polygon(8px 0, 100% 0, 100% calc(100% - 8px), calc(100% - 8px) 100%, 0 100%, 0 8px); } .ds-ph-act:focus-visible { outline: 2px solid #3a6bd0; outline-offset: 2px; } .ds-ph-rule { height: 1px; margin-top: 20px; background: linear-gradient(90deg, #3a6bd0 0 28px, #d8d8d2 28px 100%); }"
+    },
+    {
+      "name": "Painel de status",
+      "kind": "custom",
+      "refersTo": "typography.data",
+      "description": "Faixa chanfrada com ponto de estado e números azuis mono separados por filetes.",
+      "html": "<div class=\"ds-stat\"><div class=\"ds-stat-lead\"><b>Status do sistema</b><em><i></i>Pronto</em></div><div class=\"ds-stat-cell\"><small>Usuários</small><strong>1.284</strong></div><div class=\"ds-stat-cell\"><small>Desafios</small><strong>12</strong></div></div>",
+      "css": ".ds-stat { display: flex; width: 480px; background: #fbfbf9; border: 1px solid #d8d8d2; font-family: 'JetBrains Mono Variable', ui-monospace, monospace; } .ds-stat-lead { display: flex; flex-direction: column; justify-content: center; gap: 6px; padding: 16px 20px; width: 160px; border-right: 1px solid #d8d8d2; } .ds-stat-lead b { font-size: 0.6875rem; font-weight: 600; letter-spacing: 0.14em; text-transform: uppercase; color: #15161a; } .ds-stat-lead em { display: flex; align-items: center; gap: 8px; font-style: normal; font-size: 10px; font-weight: 600; letter-spacing: 0.14em; text-transform: uppercase; color: #3a6bd0; } .ds-stat-lead i { width: 7px; height: 7px; border-radius: 9999px; background: #2f8f5b; } .ds-stat-cell { flex: 1; padding: 16px 20px; border-left: 1px solid #d8d8d2; } .ds-stat-cell small { display: block; font-size: 10px; font-weight: 600; letter-spacing: 0.14em; text-transform: uppercase; color: #6b6d75; } .ds-stat-cell strong { display: block; margin-top: 4px; font-size: 1.375rem; font-weight: 500; letter-spacing: 0.02em; font-variant-numeric: tabular-nums; color: #3a6bd0; }"
+    }
+  ],
+  "narrative": {
+    "northStar": "A Mesa de Precisão",
+    "overview": "O painel é uma prancheta de papel claro: ground off-white quente, painéis um tom acima, filetes de 1px no lugar de sombras e quinas cortadas em vez de cantos arredondados. É uma ferramenta de operação, densa e calma, onde cada cor tem função: ouro age, azul navega e informa. Claro e escuro são o mesmo desenho em duas luzes, alternado pela classe dark no <html>; o escuro mantém ouro e azul, apenas mais claros.\n\nA voz é técnica e enxuta. Títulos em Chakra Petch itálico, rótulos e dados em JetBrains Mono, tudo em português. A estrutura copia a do admin do ORAX (menu lateral por grupos, cabeçalho de página com a ação principal à direita, abas entre páginas irmãs, listas em painel, formulários em modal); a pele é a referência FoldCraft do dono.",
+    "keyCharacteristics": [
+      "Filete de 1px e canto chanfrado como linguagem de forma; sombra só em sobreposição.",
+      "Dois acentos com função fixa: ouro (agir), azul (navegar, informar, foco).",
+      "Mono para corpo, dados e rótulos; display itálico só para títulos e numerais grandes.",
+      "Rótulos em caixa alta com tracking largo como textura de interface.",
+      "Menu lateral numerado (01, 02...) por grupo; marca de canto ouro no item ativo."
+    ],
+    "rules": [
+      { "name": "A Regra Ouro Age, Azul Informa", "body": "Ouro só em ação e seleção; azul só em navegação, informação e foco. Nunca ouro como cor de dado nem azul como botão principal.", "section": "colors" },
+      { "name": "A Regra do Papel Quente", "body": "Todo neutro, inclusive zinc, gray, slate, neutral e stone herdados do Flux e das telas antigas, aponta para a escala paper. Nenhum cinza frio.", "section": "colors" },
+      { "name": "A Regra do Par Claro e Escuro", "body": "Todo valor de cor nasce como variável semântica com versão em :root e em .dark; não se escreve hex em componente novo.", "section": "colors" },
+      { "name": "A Regra dos Dois Registros", "body": "Display itálico é só para título de página, de modal e numeral grande; todo o resto é mono. Nunca itálico em texto corrido.", "section": "typography" },
+      { "name": "A Regra do Número Tabular", "body": "Todo número de dado usa tnum/num (tabular, tracking 0.02em) para que colunas e contadores não saltem.", "section": "typography" },
+      { "name": "A Regra do Filete no Lugar da Sombra", "body": "Card, painel e botão nunca levam sombra no repouso. Separação é filete de 1px ou mudança de tom.", "section": "elevation" }
+    ],
+    "dos": [
+      "Do usar ouro só na ação principal da tela (um botão primário, no canto superior direito) e em seleção.",
+      "Do usar azul para navegar, informar, foco e números de status.",
+      "Do separar superfícies com filete de 1px line e mudança de tom; reservar sombra para menus e modais.",
+      "Do chanfrar botões e painéis com .chamfer (8px) ou .chamfer-sm (5px); alternar \"/\" e \"\\\" para dar ritmo.",
+      "Do escrever todo número de dado em mono tabular e todo título de página em Chakra Petch 700 itálico caixa alta.",
+      "Do definir toda cor nova como variável semântica com valor em :root e em .dark, e conferir contraste de 4,5:1 do texto de estado (use as variantes *-ink).",
+      "Do manter o foco visível: contorno de 2px azul com offset de 2px."
+    ],
+    "donts": [
+      "Don't usar rounded-* (exceto pontos de estado), cantos arredondados, cards com sombra ou verde de dashboard genérico: o template de painel arredondado é o que este desenho recusa.",
+      "Don't usar ouro como cor de dado nem azul como botão primário.",
+      "Don't introduzir cinza frio, preto puro ou branco puro fora do campo de formulário.",
+      "Don't usar itálico fora de título, numeral grande e marca.",
+      "Don't colocar fundo translúcido sob um chanfro no tema escuro: use o tom opaco."
+    ]
+  }
+}
