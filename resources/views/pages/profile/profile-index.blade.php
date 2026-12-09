@@ -45,9 +45,6 @@
                 <h2 class="mb-4 font-semibold text-zinc-900 dark:text-white">Atividades</h2>
                 <p class="text-3xl font-bold text-zinc-900 dark:text-white">{{ $user->activities()->count() }}</p>
                 <p class="text-sm text-zinc-500 dark:text-zinc-400">atividades registradas</p>
-                <a href="{{ route('activities.index') }}" class="inline-block mt-4 text-sm font-medium text-brand-600 hover:text-brand-700 dark:text-brand-400">
-                    Ver gestão de atividades &rarr;
-                </a>
             </div>
         </div>
 

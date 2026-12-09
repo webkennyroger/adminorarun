@@ -19,11 +19,8 @@ class AdminSyncRoutesTest extends TestCase
     public static function routeProvider(): array
     {
         return [
-            'feed' => ['admin.feed.index'],
-            'comments' => ['admin.comments.index'],
             'clubs' => ['admin.clubs.index'],
             'chat' => ['admin.chat.index'],
-            'stories' => ['admin.stories.index'],
             'segments' => ['admin.segments.index'],
             'reports' => ['admin.reports.index'],
         ];

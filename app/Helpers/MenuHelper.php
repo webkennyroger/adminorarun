@@ -42,39 +42,15 @@ class MenuHelper
             ];
 
             $items[] = [
-                'icon' => 'forms', // Or another suitable icon
-                'name' => 'Atividades',
-                'path' => '/activities',
-            ];
-
-            $items[] = [
                 'name' => 'Desafios',
                 'icon' => 'pages',
                 'path' => '/admin/challenges',
             ];
 
             $items[] = [
-                'icon' => 'pages',
-                'name' => 'Feed (Posts/Enquetes)',
-                'path' => '/admin/feed',
-            ];
-
-            $items[] = [
-                'icon' => 'email',
-                'name' => 'Comentários',
-                'path' => '/admin/comments',
-            ];
-
-            $items[] = [
                 'icon' => 'ecommerce',
                 'name' => 'Clubes',
                 'path' => '/admin/clubs',
-            ];
-
-            $items[] = [
-                'icon' => 'charts',
-                'name' => 'Stories',
-                'path' => '/admin/stories',
             ];
 
             $items[] = [
