@@ -15,9 +15,9 @@
     <div class="grid grid-cols-2">
         @foreach ($series as $s)
             <div class="px-5 py-4 {{ $loop->first ? '' : 'border-l border-(--border-color)' }}">
-                <p class="label-caps flex items-center gap-2 !text-[10px] text-(--text-muted)">
+                <p class="label-caps flex items-start gap-2 !text-[10px] text-(--text-muted)">
                     <span class="size-2 shrink-0" style="background-color: {{ $s['color'] }};" aria-hidden="true"></span>
-                    <span class="truncate">{{ $s['label'] }} no {{ $periodLabel }}</span>
+                    <span>{{ $s["label"] }} no {{ $periodLabel }}</span>
                 </p>
                 <p class="mt-1.5 flex flex-wrap items-baseline gap-x-3 gap-y-1">
                     <span class="font-display text-[2rem] leading-none tnum text-(--text-primary)">{{ number_format($s['total'], 0, ',', '.') }}</span>
