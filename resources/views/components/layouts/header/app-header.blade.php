@@ -3,7 +3,7 @@
     class="sticky top-0 z-50 w-full px-4 py-3 bg-white border-b border-zinc-200 dark:border-zinc-800 dark:bg-zinc-900 h-16">
     <div class="h-full flex items-center justify-between gap-4 relative">
 
-        <!-- Left: Logo & Search -->
+        <!-- Left: Sidebar toggle -->
         <div class="flex items-center gap-4 lg:gap-6 shrink-0">
             <!-- Sidebar Toggle Button (desktop) -->
             <button @click.stop="$store.sidebar.isExpanded = !$store.sidebar.isExpanded"
@@ -13,26 +13,11 @@
                     </path>
                 </svg>
             </button>
-
-            <!-- Search Bar -->
-            <div class="hidden lg:flex items-center bg-zinc-100 dark:bg-zinc-800 rounded-full px-4 py-2.5 w-80">
-                <svg class="w-5 h-5 text-zinc-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                        d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path>
-                </svg>
-                <input type="text" placeholder="Search Here"
-                    class="bg-transparent border-none outline-none text-sm w-full ml-2 text-zinc-600 dark:text-zinc-200 placeholder-zinc-400 focus:ring-0 p-0">
-            </div>
         </div>
 
         <!-- Center: Navigation (desktop) -->
         <nav class="hidden md:flex absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2">
             <ul class="flex items-center gap-1">
-                <!-- Notificações -->
-                <li>
-                    <livewire:layouts.header.notification-dropdown />
-                </li>
-
                 <!-- Configurações -->
                 <li>
                     <a href="{{ route('profile.edit') }}"
@@ -65,11 +50,6 @@
                     </path>
                 </svg>
             </button>
-
-            <!-- Notifications (mobile only) -->
-            <div class="md:hidden">
-                <livewire:layouts.header.notification-dropdown />
-            </div>
 
             <!-- User Profile Dropdown -->
             <x-layouts.header.user-dropdown />

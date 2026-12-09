@@ -37,7 +37,7 @@ function fillPlanForm($component, array $overrides = [])
 it('só deixa o administrador abrir a tela', function () {
     $this->actingAs($this->adminUser())->get(route('admin.plans.index'))->assertOk();
     $this->actingAs($this->managerUser())->get(route('admin.plans.index'))->assertForbidden();
-    $this->actingAs(User::factory()->create())->get(route('admin.plans.index'))->assertForbidden();
+    $this->actingAs(User::factory()->create(['role' => 'user']))->get(route('admin.plans.index'))->assertForbidden();
 });
 
 it('lista planos com contagem de treinos e inscritos, e busca', function () {

@@ -1,12 +1,10 @@
 import "./bootstrap";
-import "./echo";
 import "./components/toast";
 // import Alpine from "alpinejs"; // Removed to avoid conflict with Livewire's Alpine
 import intersect from "@alpinejs/intersect";
 import ApexCharts from "apexcharts";
 import flatpickr from "flatpickr";
 import "flatpickr/dist/flatpickr.min.css";
-import { Calendar } from "@fullcalendar/core";
 import Swiper from "swiper";
 import { Navigation, Pagination } from "swiper/modules";
 import "swiper/css";
@@ -253,7 +251,6 @@ document.addEventListener("alpine:init", () => {
 // 4. Global Libraries
 window.ApexCharts = ApexCharts;
 window.flatpickr = flatpickr;
-window.FullCalendar = Calendar;
 
 // 5. Localization & Components
 const Portuguese = {
@@ -305,11 +302,5 @@ const Portuguese = {
 flatpickr.localize(Portuguese);
 
 document.addEventListener("DOMContentLoaded", () => {
-    if (document.querySelector("#goalChart")) {
-        import("./components/goals-chart").then((m) => m.initGoalChart());
-    }
-    if (document.querySelector("#calendar")) {
-        import("./components/calendar-init").then((m) => m.calendarInit());
-    }
     import("./components/quill-editor").then((m) => m.initQuillEditor());
 });

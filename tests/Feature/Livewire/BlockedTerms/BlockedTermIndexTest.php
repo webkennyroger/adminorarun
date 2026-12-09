@@ -12,7 +12,7 @@ uses(TransactsSupabase::class);
 it('só deixa o administrador abrir a tela', function () {
     $this->actingAs($this->adminUser())->get(route('admin.blocked-terms.index'))->assertOk();
     $this->actingAs($this->managerUser())->get(route('admin.blocked-terms.index'))->assertForbidden();
-    $this->actingAs(User::factory()->create())->get(route('admin.blocked-terms.index'))->assertForbidden();
+    $this->actingAs(User::factory()->create(['role' => 'user']))->get(route('admin.blocked-terms.index'))->assertForbidden();
 });
 
 it('normaliza como o banco (private.normalize_text)', function (string $input) {

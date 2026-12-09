@@ -29,6 +29,7 @@ class UserFactory extends Factory
             'email' => fake()->unique()->safeEmail(),
             'email_verified_at' => now(),
             'password' => static::$password ??= Hash::make('password'),
+            'role' => User::ROLE_ADMIN,
             'remember_token' => Str::random(10),
             'two_factor_secret' => Str::random(10),
             'two_factor_recovery_codes' => Str::random(10),
@@ -41,6 +42,7 @@ class UserFactory extends Factory
      */
     public function configure(): static
     {
+        // Legado: as telas antigas (Atividades, Denúncias) ainda leem `profiles`; sai com elas.
         return $this->afterCreating(function (User $user) {
             $user->profile()->create([
                 'phone' => fake()->phoneNumber(),
@@ -50,6 +52,16 @@ class UserFactory extends Factory
                 'plan' => 'free',
             ]);
         });
+    }
+
+    /**
+     * Indicate that the user is a panel manager instead of an administrator.
+     */
+    public function manager(): static
+    {
+        return $this->state(fn (array $attributes) => [
+            'role' => User::ROLE_MANAGER,
+        ]);
     }
 
     /**

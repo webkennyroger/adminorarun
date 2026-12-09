@@ -33,7 +33,6 @@ class AdminSyncRoutesTest extends TestCase
     public function test_admin_can_view_route(string $routeName)
     {
         $admin = User::factory()->create();
-        $admin->profile()->update(['role' => 'admin']);
 
         $this->actingAs($admin)
             ->get(route($routeName))
@@ -43,7 +42,7 @@ class AdminSyncRoutesTest extends TestCase
     #[DataProvider('routeProvider')]
     public function test_regular_user_is_forbidden(string $routeName)
     {
-        $user = User::factory()->create();
+        $user = User::factory()->create(['role' => 'user']);
 
         $this->actingAs($user)
             ->get(route($routeName))

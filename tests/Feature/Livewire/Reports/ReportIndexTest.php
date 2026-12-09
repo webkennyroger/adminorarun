@@ -17,7 +17,6 @@ class ReportIndexTest extends TestCase
     private function admin(): User
     {
         $admin = User::factory()->create();
-        $admin->profile()->update(['role' => 'admin']);
 
         return $admin;
     }
@@ -144,7 +143,7 @@ class ReportIndexTest extends TestCase
 
     public function test_regular_user_is_forbidden_from_route()
     {
-        $user = User::factory()->create();
+        $user = User::factory()->create(['role' => 'user']);
 
         $this->actingAs($user)
             ->get(route('admin.reports.index'))

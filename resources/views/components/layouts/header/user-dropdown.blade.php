@@ -11,7 +11,7 @@
         <!-- User Button -->
         <button class="flex items-center text-zinc-700 dark:text-zinc-400" @click.prevent="toggleDropdown()" type="button">
             <span class="mr-3 overflow-hidden rounded-lg h-11 w-11">
-                <img class="h-full w-full object-cover" src="{{ Auth::user()->image_url }}" alt="User" />
+                <x-ui.avatar :name="Auth::user()->name" size="lg" :circle="false" />
             </span>
         </button>
 
@@ -25,7 +25,7 @@
             <!-- User Info -->
             <div class="flex items-center gap-3">
                 <span class="overflow-hidden rounded-lg h-11 w-11">
-                    <img class="h-full w-full object-cover" src="{{ Auth::user()->image_url }}" alt="User" />
+                    <x-ui.avatar :name="Auth::user()->name" size="lg" :circle="false" />
                 </span>
                 <div>
                     <span
@@ -48,71 +48,6 @@
                             </svg>
                         </span>
                         Editar perfil
-                    </a>
-                </li>
-                <li>
-                    <a href="{{ route('support.index') }}"
-                        class="flex items-center gap-3 px-3 py-2 font-medium text-zinc-700 rounded-lg group text-theme-sm hover:bg-zinc-100 hover:text-zinc-700 dark:text-zinc-400 dark:hover:bg-white/5 dark:hover:text-zinc-300">
-                        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
-                            <path fill-rule="evenodd" clip-rule="evenodd"
-                                d="M3.5 12C3.5 7.30558 7.30558 3.5 12 3.5C16.6944 3.5 20.5 7.30558 20.5 12C20.5 16.6944 16.6944 20.5 12 20.5C7.30558 20.5 3.5 16.6944 3.5 12ZM12 2C6.47715 2 2 6.47715 2 12C2 17.5228 6.47715 22 12 22C17.5228 22 22 17.5228 22 12C22 6.47715 17.5228 2 12 2ZM11.0991 7.52507C11.0991 8.02213 11.5021 8.42507 11.9991 8.42507H12.0001C12.4972 8.42507 12.9001 8.02213 12.9001 7.52507C12.9001 7.02802 12.4972 6.62507 12.0001 6.62507H11.9991C11.5021 6.62507 11.0991 7.02802 11.0991 7.52507ZM12.0001 17.3714C11.5859 17.3714 11.2501 17.0356 11.2501 16.6214V10.9449C11.2501 10.5307 11.5859 10.1949 12.0001 10.1949C12.4143 10.1949 12.7501 10.5307 12.7501 10.9449V16.6214C12.7501 17.0356 12.4143 17.3714 12.0001 17.3714Z"
-                                fill="currentColor" />
-                        </svg>
-                        Suporte
-                    </a>
-                </li>
-
-                <li>
-                    <a href="{{ route('terms.show') }}"
-                        class="flex items-center gap-3 px-3 py-2 font-medium text-zinc-700 rounded-lg group text-theme-sm hover:bg-zinc-100 hover:text-zinc-700 dark:text-zinc-400 dark:hover:bg-white/5 dark:hover:text-zinc-300">
-                        <span class="text-zinc-500 group-hover:text-zinc-700 dark:group-hover:text-zinc-300">
-                            <!-- Icon for Terms -->
-                            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
-                                <path
-                                    d="M14 2H6C5.46957 2 4.96086 2.21071 4.58579 2.58579C4.21071 2.96086 4 3.46957 4 4V20C4 20.5304 4.21071 21.0391 4.58579 21.4142C4.96086 21.7893 5.46957 22 6 22H18C18.5304 22 19.0391 21.7893 19.4142 21.4142C19.7893 21.0391 20 20.5304 20 20V8L14 2Z"
-                                    stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
-                                <path d="M14 2V8H20" stroke="currentColor" stroke-width="2" stroke-linecap="round"
-                                    stroke-linejoin="round" />
-                                <path d="M16 13H8" stroke="currentColor" stroke-width="2" stroke-linecap="round"
-                                    stroke-linejoin="round" />
-                                <path d="M16 17H8" stroke="currentColor" stroke-width="2" stroke-linecap="round"
-                                    stroke-linejoin="round" />
-                                <path d="M10 9H8" stroke="currentColor" stroke-width="2" stroke-linecap="round"
-                                    stroke-linejoin="round" />
-                            </svg>
-                        </span>
-                        Termos de Uso
-                    </a>
-                </li>
-                <li>
-                    <a href="{{ route('policy.show') }}"
-                        class="flex items-center gap-3 px-3 py-2 font-medium text-zinc-700 rounded-lg group text-theme-sm hover:bg-zinc-100 hover:text-zinc-700 dark:text-zinc-400 dark:hover:bg-white/5 dark:hover:text-zinc-300">
-                        <span class="text-zinc-500 group-hover:text-zinc-700 dark:group-hover:text-zinc-300">
-                            <!-- Icon for Privacy -->
-                            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
-                                <path d="M12 22C12 22 20 18 20 12V5L12 2L4 5V12C4 18 12 22 12 22Z" stroke="currentColor"
-                                    stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
-                            </svg>
-                        </span>
-                        Privacidade
-                    </a>
-                </li>
-                <li>
-                    <a href="#"
-                        class="flex items-center gap-3 px-3 py-2 font-medium text-zinc-700 rounded-lg group text-theme-sm hover:bg-zinc-100 hover:text-zinc-700 dark:text-zinc-400 dark:hover:bg-white/5 dark:hover:text-zinc-300">
-                        <span class="text-zinc-500 group-hover:text-zinc-700 dark:group-hover:text-zinc-300">
-                            <!-- Icon for About/Info -->
-                            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
-                                <path
-                                    d="M12 22C17.5228 22 22 17.5228 22 12C22 6.47715 17.5228 2 12 2C6.47715 2 2 6.47715 2 12C2 17.5228 6.47715 22 12 22Z"
-                                    stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
-                                <path d="M12 16V12" stroke="currentColor" stroke-width="2" stroke-linecap="round"
-                                    stroke-linejoin="round" />
-                                <path d="M12 8H12.01" stroke="currentColor" stroke-width="2" stroke-linecap="round"
-                                    stroke-linejoin="round" />
-                            </svg>
-                        </span>
-                        Sobre
                     </a>
                 </li>
             </ul>

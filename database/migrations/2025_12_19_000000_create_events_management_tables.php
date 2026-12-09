@@ -29,31 +29,6 @@ return new class extends Migration
             $table->json('media')->nullable(); // array of image URLs
             $table->timestamps();
         });
-
-        // SCHEDULES (Planned Events)
-        Schema::create('schedules', function (Blueprint $table) {
-            $table->id();
-            $table->foreignId('user_id')->constrained()->onDelete('cascade');
-            $table->string('title');
-            $table->text('description')->nullable();
-            $table->string('photo')->nullable();
-            $table->date('event_date');
-            $table->time('event_time');
-            $table->string('color', 7)->default('#3788d8'); // hex color code
-            $table->timestamps();
-        });
-
-        // GOALS (Targets)
-        Schema::create('goals', function (Blueprint $table) {
-            $table->id();
-            $table->string('title')->nullable();
-            $table->string('metric'); // users, sales, expenses, revenue
-            $table->string('period'); // monthly, quarterly, semiannual, annual
-            $table->decimal('target_value', 15, 2);
-            $table->date('start_date');
-            $table->date('end_date');
-            $table->timestamps();
-        });
     }
 
     /**
@@ -61,8 +36,6 @@ return new class extends Migration
      */
     public function down(): void
     {
-        Schema::dropIfExists('goals');
-        Schema::dropIfExists('schedules');
         Schema::dropIfExists('activities');
     }
 };

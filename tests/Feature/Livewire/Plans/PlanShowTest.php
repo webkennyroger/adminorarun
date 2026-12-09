@@ -21,7 +21,7 @@ it('só deixa o administrador abrir a grade e dá 404 para plano inexistente', f
     $this->actingAs($this->adminUser())->get(route('admin.plans.show', $id))->assertOk()->assertSee('Plano Grade');
     $this->actingAs($this->adminUser())->get(route('admin.plans.show', 999999999))->assertNotFound();
     $this->actingAs($this->managerUser())->get(route('admin.plans.show', $id))->assertForbidden();
-    $this->actingAs(User::factory()->create())->get(route('admin.plans.show', $id))->assertForbidden();
+    $this->actingAs(User::factory()->create(['role' => 'user']))->get(route('admin.plans.show', $id))->assertForbidden();
 });
 
 it('mostra a grade semana x dia com os treinos existentes', function () {

@@ -46,7 +46,7 @@ function fillChallengeForm($component, int $categoryId, array $overrides = [])
 it('só deixa o administrador abrir a tela', function () {
     $this->actingAs($this->adminUser())->get(route('admin.challenges.index'))->assertOk();
     $this->actingAs($this->managerUser())->get(route('admin.challenges.index'))->assertForbidden();
-    $this->actingAs(User::factory()->create())->get(route('admin.challenges.index'))->assertForbidden();
+    $this->actingAs(User::factory()->create(['role' => 'user']))->get(route('admin.challenges.index'))->assertForbidden();
 });
 
 it('lista, filtra por situação e busca por título, com a contagem de participantes', function () {

@@ -24,7 +24,7 @@ function newClub(string $creator, array $overrides = []): int
 it('só deixa o administrador abrir a tela', function () {
     $this->actingAs($this->adminUser())->get(route('admin.clubs.index'))->assertOk();
     $this->actingAs($this->managerUser())->get(route('admin.clubs.index'))->assertForbidden();
-    $this->actingAs(User::factory()->create())->get(route('admin.clubs.index'))->assertForbidden();
+    $this->actingAs(User::factory()->create(['role' => 'user']))->get(route('admin.clubs.index'))->assertForbidden();
 });
 
 it('lista clubes ativos com criador e membros, filtra por situação e busca', function () {

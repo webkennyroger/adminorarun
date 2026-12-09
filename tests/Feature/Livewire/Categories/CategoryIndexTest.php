@@ -11,7 +11,7 @@ uses(TransactsSupabase::class);
 it('só deixa o administrador abrir a tela', function () {
     $this->actingAs($this->adminUser())->get(route('admin.categories.index'))->assertOk();
     $this->actingAs($this->managerUser())->get(route('admin.categories.index'))->assertForbidden();
-    $this->actingAs(User::factory()->create())->get(route('admin.categories.index'))->assertForbidden();
+    $this->actingAs(User::factory()->create(['role' => 'user']))->get(route('admin.categories.index'))->assertForbidden();
 });
 
 it('lista e busca categorias com a contagem de desafios', function () {

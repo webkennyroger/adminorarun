@@ -2,9 +2,10 @@
 
 namespace App\Helpers;
 
-use App\Models\Message;
-use App\Models\Report;
-use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Route;
+use Throwable;
 
 class MenuHelper
 {
@@ -12,134 +13,94 @@ class MenuHelper
     {
         $items = [];
 
-        // O admin não é mais um site público com feed/chat/comunidade —
-        // é só o painel de gestão do app. Usuário comum autenticado aqui
-        // só tem acesso à própria assinatura (os outros itens desse bloco
-        // eram links mortos: /home, /chat, /profile, /challenges e dois
-        // placeholders "#" sem nenhuma rota real por trás).
-        if (auth()->check() && ! auth()->user()->isAdmin() && ! auth()->user()->isManager()) {
-            $items[] = [
-                'icon' => 'ecommerce',
-                'name' => 'Minha Assinatura',
-                'path' => '/billing',
-            ];
+        if (! auth()->check() || ! (auth()->user()->isAdmin() || auth()->user()->isManager())) {
+            return $items;
         }
 
-        // Only show admin pages to admins and managers
-        if (auth()->check() && (auth()->user()->isAdmin() || auth()->user()->isManager())) {
-            $items[] = [
-                'icon' => 'dashboard',
-                'name' => 'Dashboard',
-                'path' => '/dashboard',
-            ];
+        $items[] = [
+            'icon' => 'dashboard',
+            'name' => 'Dashboard',
+            'path' => route('dashboard', absolute: false),
+        ];
 
-            $items[] = [
-                'icon' => 'chat',
-                'name' => 'Chat',
-                'path' => '/admin/chat',
-                // Using a closure or direct count if performant enough. For now direct.
-                'badge' => auth()->check() ? Message::where('receiver_id', auth()->id())->whereNull('read_at')->count() : 0,
-            ];
+        $items[] = [
+            'icon' => 'user-profile',
+            'name' => 'Usuários',
+            'path' => route('admin.users.index', absolute: false),
+        ];
 
-            $items[] = [
-                'icon' => 'forms', // Or another suitable icon
-                'name' => 'Atividades',
-                'path' => '/activities',
-            ];
-
-            $items[] = [
-                'name' => 'Desafios',
-                'icon' => 'pages',
-                'path' => '/admin/challenges',
-            ];
-
-            $items[] = [
-                'icon' => 'pages',
-                'name' => 'Feed (Posts/Enquetes)',
-                'path' => '/admin/feed',
-            ];
-
-            $items[] = [
-                'icon' => 'email',
-                'name' => 'Comentários',
-                'path' => '/admin/comments',
-            ];
-
-            $items[] = [
-                'icon' => 'ecommerce',
-                'name' => 'Clubes',
-                'path' => '/admin/clubs',
-            ];
-
-            $items[] = [
-                'icon' => 'charts',
-                'name' => 'Stories',
-                'path' => '/admin/stories',
-            ];
-
-            $items[] = [
-                'icon' => 'ui-elements',
-                'name' => 'Segments',
-                'path' => '/admin/segments',
-            ];
-
+        // As telas abaixo pertencem a outros módulos: a entrada só aparece quando a rota existe.
+        if (Route::has('admin.reports.index')) {
             $items[] = [
                 'icon' => 'authentication',
                 'name' => 'Denúncias',
-                'path' => '/admin/reports',
-                'badge' => Report::where('status', 'pending')->count(),
-            ];
-
-            $items[] = [
-                'icon' => 'calendar',
-                'name' => 'Calendários',
-                'path' => '/schedule',
-            ];
-
-            if (Gate::allows('access-goals')) {
-                $items[] = [
-                    'icon' => 'task',
-                    'name' => 'Metas',
-                    'path' => '/goals',
-                ];
-            }
-
-            if (Gate::allows('access-subscriptions')) {
-                $items[] = [
-                    'icon' => 'ui-elements',
-                    'name' => 'Planos',
-                    'path' => '/plans',
-                ];
-            }
-
-            $items[] = [
-                'icon' => 'user-profile',
-                'name' => 'Usuarios',
-                'path' => '/users',
-            ];
-
-            $items[] = [
-                'name' => 'Categorias',
-                'icon' => 'forms',
-                'path' => '/categories',
+                'path' => route('admin.reports.index', absolute: false),
+                'badge' => self::pendingReportsCount(),
             ];
         }
+
+        $content = self::subItems([
+            'Feed' => 'admin.feed.index',
+            'Comentários' => 'admin.comments.index',
+            'Stories' => 'admin.stories.index',
+            'Chat' => 'admin.chat.index',
+            'Atividades' => 'admin.activities.index',
+        ]);
+        if ($content !== []) {
+            $items[] = ['icon' => 'pages', 'name' => 'Conteúdo', 'subItems' => $content];
+        }
+
+        $catalog = self::subItems([
+            'Desafios' => 'admin.challenges.index',
+            'Categorias' => 'admin.categories.index',
+            'Planos de treino' => 'admin.plans.index',
+            'Segmentos' => 'admin.segments.index',
+            'Clubes' => 'admin.clubs.index',
+            'Termos bloqueados' => 'admin.blocked-terms.index',
+        ]);
+        if ($catalog !== []) {
+            $items[] = ['icon' => 'forms', 'name' => 'Catálogo', 'subItems' => $catalog];
+        }
+
+        $items[] = [
+            'icon' => 'task',
+            'name' => 'Auditoria',
+            'path' => route('admin.audit.index', absolute: false),
+        ];
 
         return $items;
     }
 
-    public static function getOthersItems()
+    /**
+     * @param  array<string, string>  $routes  nome do item => nome da rota
+     * @return list<array{name: string, path: string}>
+     */
+    private static function subItems(array $routes): array
     {
-        return [
-            [
-                'icon' => 'support-ticket',
-                'name' => 'Suporte',
-                'subItems' => [
-                    ['name' => 'Lista de Tickets', 'path' => '/support-list'],
-                    ['name' => 'Novo Ticket', 'path' => '/support'],
-                ],
-            ],
-        ];
+        $subItems = [];
+
+        foreach ($routes as $name => $route) {
+            if (Route::has($route)) {
+                $subItems[] = ['name' => $name, 'path' => route($route, absolute: false)];
+            }
+        }
+
+        return $subItems;
+    }
+
+    /**
+     * Denúncias abertas no Supabase. Falha de conexão não derruba a página: o selo some.
+     * Guardado por 1 minuto para não consultar o banco do app a cada tela.
+     */
+    private static function pendingReportsCount(): int
+    {
+        return Cache::remember('admin.menu.pending-reports', 60, function () {
+            try {
+                return DB::connection('supabase')->table('reports')->where('status', 'pending')->count();
+            } catch (Throwable) {
+                return 0;
+            }
+        });
     }
 
     public static function getMenuGroups()
@@ -148,10 +109,6 @@ class MenuHelper
             [
                 'title' => 'Menu',
                 'items' => self::getMainNavItems(),
-            ],
-            [
-                'title' => 'Outros',
-                'items' => self::getOthersItems(),
             ],
         ];
     }

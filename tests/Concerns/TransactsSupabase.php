@@ -33,19 +33,13 @@ trait TransactsSupabase
     /** Administrador do painel (banco sqlite). */
     protected function adminUser(): User
     {
-        $admin = User::factory()->create();
-        $admin->profile()->update(['role' => 'admin']);
-
-        return $admin;
+        return User::factory()->create(['role' => User::ROLE_ADMIN]);
     }
 
     /** Gerente: passa pelo middleware do grupo de rotas, mas não administra o catálogo. */
     protected function managerUser(): User
     {
-        $manager = User::factory()->create();
-        $manager->profile()->update(['role' => 'manager']);
-
-        return $manager;
+        return User::factory()->create(['role' => User::ROLE_MANAGER]);
     }
 
     /** Usuário do app: um insert em auth.users cria o perfil por trigger. Devolve o uuid. */

@@ -25,7 +25,7 @@ function newSegment(?string $creator, array $overrides = []): int
 it('só deixa o administrador abrir a tela', function () {
     $this->actingAs($this->adminUser())->get(route('admin.segments.index'))->assertOk();
     $this->actingAs($this->managerUser())->get(route('admin.segments.index'))->assertForbidden();
-    $this->actingAs(User::factory()->create())->get(route('admin.segments.index'))->assertForbidden();
+    $this->actingAs(User::factory()->create(['role' => 'user']))->get(route('admin.segments.index'))->assertForbidden();
 });
 
 it('lista com criador e esforços, filtra por modalidade e busca por nome ou criador', function () {
