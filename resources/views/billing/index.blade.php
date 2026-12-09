@@ -1,177 +1,140 @@
-<x-layouts.app>
-    <div class="px-4 sm:px-6 lg:px-8 py-8 w-full max-w-9xl mx-auto">
+<x-layouts.app title="Assinatura">
+    @php $subscription = $user->subscribed('default') ? $user->subscription('default') : null; @endphp
 
-        <!-- Page Header -->
-        <div class="mb-8">
-            <h1 class="text-2xl md:text-3xl text-zinc-800 dark:text-zinc-100 font-bold">Minha Assinatura</h1>
-        </div>
+    <x-admin.page-header title="Minha assinatura" />
 
-        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+    <div class="grid grid-cols-1 gap-6 lg:grid-cols-3">
+        <div class="min-w-0 space-y-6 lg:col-span-2">
+            @if (session('success'))
+                <x-ui.alert variant="success">{{ session('success') }}</x-ui.alert>
+            @endif
 
-            <!-- Current Subscription Status -->
-            <div class="lg:col-span-2 space-y-6">
-
-                <!-- Active Subscription Card -->
-                <div
-                    class="bg-white dark:bg-zinc-800 shadow-lg rounded-sm border border-zinc-200 dark:border-zinc-700 p-5">
-                    <h2 class="text-lg font-semibold text-zinc-800 dark:text-zinc-100 mb-4">Status da Assinatura</h2>
-
-                    @if(session('success'))
-                        <div class="mb-4 p-3 bg-green-100 text-green-700 rounded-sm text-sm">
-                            {{ session('success') }}
-                        </div>
-                    @endif
-
-                    @if($user->subscribed('default'))
-                        <div class="flex items-center justify-between mb-4">
-                            <div>
-                                <div class="text-sm text-zinc-500 font-medium">Plano Atual</div>
-                                <div class="text-xl font-bold text-indigo-500">
-                                    {{ $user->subscription('default')->stripe_price ? 'Assinatura Ativa' : 'Plano Personalizado' }}
-                                </div>
-                                @if($user->subscription('default')->onGracePeriod())
-                                    <div class="text-xs text-orange-500 font-medium mt-1">Cancelado (Acesso até
-                                        {{ $user->subscription('default')->ends_at->format('d/m/Y') }})</div>
-                                @else
-                                    <div class="text-xs text-zinc-400 mt-1">Renova em
-                                        {{ $user->subscription('default')->asStripeSubscription()->current_period_end ? \Carbon\Carbon::createFromTimestamp($user->subscription('default')->asStripeSubscription()->current_period_end)->format('d/m/Y') : 'Data desconhecida' }}
-                                    </div>
-                                @endif
-                            </div>
-                            <div>
-                                @if($user->subscription('default')->onGracePeriod())
-                                    <form action="{{ route('billing.resume') }}" method="POST">
-                                        @csrf
-                                        <button type="submit" class="btn bg-green-500 hover:bg-green-600 text-white">Reativar
-                                            Assinatura</button>
-                                    </form>
-                                @else
-                                    <form action="{{ route('billing.cancel') }}" method="POST"
-                                        onsubmit="return confirm('Tem certeza que deseja cancelar?');">
-                                        @csrf
-                                        <button type="submit"
-                                            class="btn bg-red-500 hover:bg-red-600 text-white">Cancelar</button>
-                                    </form>
-                                @endif
-                            </div>
-                        </div>
-
-                        <div class="border-t border-zinc-100 dark:border-zinc-700 pt-4 mt-4">
-                            <a href="{{ route('billing.portal') }}"
-                                class="text-indigo-500 hover:text-indigo-600 font-medium text-sm flex items-center">
-                                Gerenciar Método de Pagamento e Faturas
-                                <svg class="w-3 h-3 ml-1 fill-current" viewBox="0 0 12 12">
-                                    <path
-                                        d="M6.602 11l-.875-.864L9.33 6.534H0v-1.25h9.33L5.727 1.693l.875-.875 5.091 5.091z" />
-                                </svg>
-                            </a>
-                        </div>
-
-                    @else
-                        <div class="text-center py-8">
-                            <div class="text-zinc-500 mb-4">Você ainda não possui uma assinatura ativa.</div>
-                            <div class="text-sm text-zinc-400">Escolha um plano ao lado para começar.</div>
-                        </div>
-                    @endif
-                </div>
-
-                <!-- Payment History (Invoices) -->
-                <div
-                    class="bg-white dark:bg-zinc-800 shadow-lg rounded-sm border border-zinc-200 dark:border-zinc-700 p-5">
-                    <h2 class="text-lg font-semibold text-zinc-800 dark:text-zinc-100 mb-4">Histórico de Pagamentos</h2>
-
-                    <div class="overflow-x-auto">
-                        <table class="table-auto w-full text-sm text-left">
-                            <thead
-                                class="text-zinc-500 dark:text-zinc-400 font-medium border-b border-zinc-100 dark:border-zinc-700">
-                                <tr>
-                                    <th class="py-2">Data</th>
-                                    <th class="py-2">Valor</th>
-                                    <th class="py-2">Status</th>
-                                    <th class="py-2 text-right">Fatura</th>
-                                </tr>
-                            </thead>
-                            <tbody class="divide-y divide-zinc-100 dark:divide-zinc-700">
-                                @forelse($user->invoices() as $invoice)
-                                    <tr>
-                                        <td class="py-3 text-zinc-800 dark:text-zinc-100">
-                                            {{ $invoice->date()->toFormattedDateString() }}</td>
-                                        <td class="py-3">{{ $invoice->total() }}</td>
-                                        <td class="py-3">
-                                            @if($invoice->paid)
-                                                <span class="text-green-500 font-medium">Pago</span>
-                                            @else
-                                                <span class="text-orange-500 font-medium">Pendente</span>
-                                            @endif
-                                        </td>
-                                        <td class="py-3 text-right">
-                                            <a href="{{ $invoice->hosted_invoice_url }}" target="_blank"
-                                                class="text-indigo-500 hover:text-indigo-600">Ver Fatura</a>
-                                        </td>
-                                    </tr>
-                                @empty
-                                    <tr>
-                                        <td colspan="4" class="py-4 text-center text-zinc-500">Nenhum pagamento registrado.
-                                        </td>
-                                    </tr>
-                                @endforelse
-                            </tbody>
-                        </table>
-                    </div>
-                </div>
-
-            </div>
-
-            <!-- Available Plans -->
-            <div class="space-y-6">
-                <h3 class="text-lg font-semibold text-zinc-800 dark:text-zinc-100">Planos Disponíveis</h3>
-
-                @foreach($plans as $plan)
-                    <div
-                        class="bg-white dark:bg-zinc-800 shadow-lg rounded-sm border border-zinc-200 dark:border-zinc-700 p-5 flex flex-col h-full relative overflow-hidden">
-                        @if($user->subscribedToPrice($plan->stripe_plan_id, 'default'))
-                            <div
-                                class="absolute top-0 right-0 bg-green-500 text-white text-xs font-bold px-3 py-1 rounded-bl-lg">
-                                Atual</div>
-                        @endif
-
-                        <div class="mb-4">
-                            <h4 class="text-xl font-bold text-zinc-800 dark:text-zinc-100">{{ $plan->name }}</h4>
-                            <div class="text-2xl font-bold text-indigo-500 mt-2">{{ $plan->formatted_price }} <span
-                                    class="text-sm font-medium text-zinc-400">/
-                                    {{ $plan->billing_period == 'monthly' ? 'mês' : 'ano' }}</span></div>
-                        </div>
-
-                        <div class="grow">
-                            <ul class="text-sm text-zinc-600 dark:text-zinc-400 space-y-2 mb-6">
-                                @foreach($plan->features ?? [] as $feature)
-                                    <li class="flex items-center">
-                                        <svg class="w-3 h-3 fill-current text-green-500 mr-2 shrink-0" viewBox="0 0 12 12">
-                                            <path
-                                                d="M10.28 1.28L3.989 7.575 1.695 5.28A1 1 0 00.28 6.695l3 3a1 1 0 001.414 0l7-7A1 1 0 0010.28 1.28z" />
-                                        </svg>
-                                        <span>{{ trim($feature) }}</span>
-                                    </li>
-                                @endforeach
-                            </ul>
-                        </div>
-
-                        <div class="mt-auto">
-                            @if(!$user->subscribedToPrice($plan->stripe_plan_id, 'default'))
-                                <a href="{{ route('billing.subscribe', $plan->id) }}"
-                                    class="btn w-full bg-indigo-500 hover:bg-indigo-600 text-white">
-                                    {{ $user->subscribed('default') ? 'Trocar para este Plano' : 'Assinar' }}
-                                </a>
+            <x-ui.card title="Status da assinatura">
+                @if ($subscription)
+                    <div class="flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
+                        <div class="min-w-0">
+                            <p class="label-caps !text-[10px] text-(--text-muted)">Plano atual</p>
+                            <p class="font-display mt-1.5 text-2xl uppercase leading-none text-(--accent-blue)">
+                                {{ $subscription->stripe_price ? 'Assinatura ativa' : 'Plano personalizado' }}
+                            </p>
+                            @if ($subscription->onGracePeriod())
+                                <x-ui.badge variant="warning" dot class="mt-3">Cancelada: acesso até <span class="num">{{ $subscription->ends_at->format('d/m/Y') }}</span></x-ui.badge>
                             @else
-                                <button disabled class="btn w-full border-zinc-200 text-zinc-400 cursor-not-allowed">
-                                    Plano Atual
-                                </button>
+                                @php $periodEnd = $subscription->asStripeSubscription()->current_period_end; @endphp
+                                <p class="mt-3 text-xs text-(--text-muted)">
+                                    Renova em <span class="num text-(--text-secondary)">{{ $periodEnd ? \Carbon\Carbon::createFromTimestamp($periodEnd)->format('d/m/Y') : 'data desconhecida' }}</span>
+                                </p>
+                            @endif
+                        </div>
+
+                        <div class="shrink-0">
+                            @if ($subscription->onGracePeriod())
+                                <form action="{{ route('billing.resume') }}" method="POST">
+                                    @csrf
+                                    <x-ui.button type="submit" icon="arrow-path">Reativar assinatura</x-ui.button>
+                                </form>
+                            @else
+                                <form action="{{ route('billing.cancel') }}" method="POST" x-ref="cancelForm">
+                                    @csrf
+                                    <x-ui.button type="button" variant="danger" icon="x-circle"
+                                        @click="confirmAction('Tem certeza que deseja cancelar a assinatura?', () => $refs.cancelForm.submit())">Cancelar</x-ui.button>
+                                </form>
                             @endif
                         </div>
                     </div>
-                @endforeach
+
+                    <div class="hairline-t mt-5 pt-4">
+                        <a href="{{ route('billing.portal') }}" class="label-caps inline-flex items-center gap-2 text-(--accent-blue) hover:underline">
+                            Método de pagamento e faturas
+                            <x-ui.icon name="arrow-right" class="size-3.5" />
+                        </a>
+                    </div>
+                @else
+                    <x-ui.empty-state title="Sem assinatura ativa" icon="credit-card" description="Escolha um plano ao lado." class="!py-8" />
+                @endif
+            </x-ui.card>
+
+            <div>
+                <h2 class="label-caps mb-3 text-(--text-secondary)">Histórico de pagamentos</h2>
+
+                <x-ui.data-table>
+                    <x-slot:header>
+                        <th>Data</th>
+                        <th>Valor</th>
+                        <th>Status</th>
+                        <th class="admin-col-actions">Fatura</th>
+                    </x-slot:header>
+
+                    @forelse ($user->invoices() as $invoice)
+                        <tr>
+                            <td class="num whitespace-nowrap">{{ $invoice->date()->format('d/m/Y') }}</td>
+                            <td class="num whitespace-nowrap">{{ $invoice->total() }}</td>
+                            <td>
+                                @if ($invoice->paid)
+                                    <x-ui.badge variant="success" dot>Pago</x-ui.badge>
+                                @else
+                                    <x-ui.badge variant="warning" dot>Pendente</x-ui.badge>
+                                @endif
+                            </td>
+                            <td class="admin-col-actions">
+                                <a href="{{ $invoice->hosted_invoice_url }}" target="_blank" rel="noopener noreferrer" class="label-caps text-(--accent-blue) hover:underline">Ver fatura</a>
+                            </td>
+                        </tr>
+                    @empty
+                        <tr>
+                            <td colspan="4">
+                                <x-ui.empty-state title="Nenhum pagamento registrado" description="As faturas aparecem aqui." icon="banknotes" class="!py-8" />
+                            </td>
+                        </tr>
+                    @endforelse
+                </x-ui.data-table>
             </div>
         </div>
 
+        <div class="min-w-0 space-y-4">
+            <h2 class="label-caps text-(--text-secondary)">Planos disponíveis</h2>
+
+            @forelse ($plans as $plan)
+                @php $current = $user->subscribedToPrice($plan->stripe_plan_id, 'default'); @endphp
+                <x-ui.card :shape="$loop->odd ? 'tl' : 'alt'" :tone="$current ? 'gold' : null" class="flex flex-col">
+                    <div class="flex items-start justify-between gap-3">
+                        <h3 class="font-display text-xl uppercase leading-tight">{{ $plan->name }}</h3>
+                        @if ($current)
+                            <x-ui.badge variant="primary" size="sm">Atual</x-ui.badge>
+                        @endif
+                    </div>
+
+                    <p class="mt-3 flex items-baseline gap-2">
+                        <span class="font-display text-[2rem] leading-none tnum text-(--accent-blue)">{{ $plan->formatted_price }}</span>
+                        <span class="label-caps !text-[10px] text-(--text-muted)">/ {{ $plan->billing_period == 'monthly' ? 'mês' : 'ano' }}</span>
+                    </p>
+
+                    @if (! empty($plan->features))
+                        <ul class="mt-4 space-y-2 text-[13px] text-(--text-secondary)">
+                            @foreach ($plan->features as $feature)
+                                <li class="flex items-start gap-2">
+                                    <x-ui.icon name="check" class="mt-0.5 size-4 shrink-0 text-(--c-success-ink)" />
+                                    <span>{{ trim($feature) }}</span>
+                                </li>
+                            @endforeach
+                        </ul>
+                    @endif
+
+                    <div class="mt-5">
+                        @if (! $current)
+                            <x-ui.button :href="route('billing.subscribe', $plan->id)" class="w-full">
+                                {{ $user->subscribed('default') ? 'Trocar para este plano' : 'Assinar' }}
+                            </x-ui.button>
+                        @else
+                            <x-ui.button variant="secondary" class="w-full" disabled>Plano atual</x-ui.button>
+                        @endif
+                    </div>
+                </x-ui.card>
+            @empty
+                <x-ui.card>
+                    <x-ui.empty-state title="Nenhum plano disponível" description="Volte mais tarde." icon="clipboard-document-list" class="!py-6" />
+                </x-ui.card>
+            @endforelse
+        </div>
     </div>
 </x-layouts.app>
