@@ -1,5 +1,6 @@
 <?php
 
+use App\Livewire\BlockedTerms\BlockedTermIndex;
 use App\Livewire\Categories\CategoryIndex;
 use App\Livewire\Challenges\ChallengeIndex;
 use App\Livewire\Clubs\ClubIndex;
@@ -19,3 +20,4 @@ Route::get('/plans/{plan}', PlanShow::class)->whereNumber('plan')->name('admin.p
 
 Route::get('/admin/segments', SegmentIndex::class)->name('admin.segments.index');
 Route::get('/admin/clubs', ClubIndex::class)->name('admin.clubs.index');
+Route::get('/admin/blocked-terms', BlockedTermIndex::class)->name('admin.blocked-terms.index');
