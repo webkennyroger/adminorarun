@@ -38,23 +38,6 @@ class UserFactory extends Factory
     }
 
     /**
-     * Configure the model factory.
-     */
-    public function configure(): static
-    {
-        // Legado: as telas antigas (Atividades, Denúncias) ainda leem `profiles`; sai com elas.
-        return $this->afterCreating(function (User $user) {
-            $user->profile()->create([
-                'phone' => fake()->phoneNumber(),
-                'city' => fake()->city(),
-                'state' => fake()->stateAbbr(),
-                'status' => 'active',
-                'plan' => 'free',
-            ]);
-        });
-    }
-
-    /**
      * Indicate that the user is a panel manager instead of an administrator.
      */
     public function manager(): static

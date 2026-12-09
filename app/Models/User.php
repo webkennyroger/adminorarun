@@ -60,15 +60,6 @@ class User extends Authenticatable
     }
 
     /**
-     * Legado: as telas antigas de Atividades e Denúncias ainda leem o perfil na tabela sqlite `profiles`.
-     * Sai junto com elas, quando forem reescritas sobre o Supabase.
-     */
-    public function profile()
-    {
-        return $this->hasOne(Profile::class);
-    }
-
-    /**
      * Get the user's initials
      */
     public function initials(): string
