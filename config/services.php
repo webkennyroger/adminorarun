@@ -35,13 +35,6 @@ return [
         ],
     ],
 
-    'google' => [
-        'client_id' => env('GOOGLE_CLIENT_ID'),
-        'client_secret' => env('GOOGLE_CLIENT_SECRET'),
-        'redirect' => env('GOOGLE_REDIRECT_URI'),
-        'maps_key' => env('GOOGLE_MAPS_KEY'),
-    ],
-
     // Storage do app (imagens do catálogo): a chave de serviço fica só no servidor.
     'supabase' => [
         'url' => env('SUPABASE_URL'),

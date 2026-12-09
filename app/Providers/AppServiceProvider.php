@@ -12,17 +12,6 @@ use Illuminate\Support\ServiceProvider;
 class AppServiceProvider extends ServiceProvider
 {
     /**
-     * Register any application services.
-     */
-    public function register(): void
-    {
-        // Load helpers
-        if (file_exists(app_path('Helpers/helpers.php'))) {
-            require_once app_path('Helpers/helpers.php');
-        }
-    }
-
-    /**
      * Bootstrap any application services.
      */
     public function boot(): void
@@ -36,26 +25,6 @@ class AppServiceProvider extends ServiceProvider
         }
         Gate::define('access-admin-panel', function (User $user) {
             return $user->isAdmin() || $user->isManager();
-        });
-
-        Gate::define('access-goals', function (User $user) {
-            return $user->isAdmin() || ! $user->isManager();
-        });
-
-        Gate::define('access-subscriptions', function (User $user) {
-            return $user->isAdmin() || ! $user->isManager();
-        });
-
-        Gate::define('manage-subscriptions', function (User $user) {
-            return $user->isSuperAdmin();
-        });
-
-        Gate::define('manage-roles', function (User $user) {
-            return $user->isSuperAdmin();
-        });
-
-        Gate::define('manage-everything', function (User $user) {
-            return $user->isSuperAdmin();
         });
     }
 }

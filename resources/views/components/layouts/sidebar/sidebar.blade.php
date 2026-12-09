@@ -60,13 +60,10 @@
         'xl:justify-center' :
         'justify-start pl-6'">
         <a href="{{ route('dashboard') }}">
-            <img x-show="$store.sidebar.isExpanded || $store.sidebar.isHovered || $store.sidebar.isMobileOpen"
-                class="dark:hidden h-8 w-auto" src="{{ asset('assets/images/logo/logo.svg') }}" alt="Logo" />
-            <img x-show="$store.sidebar.isExpanded || $store.sidebar.isHovered || $store.sidebar.isMobileOpen"
-                class="hidden dark:block h-8 w-auto" src="{{ asset('assets/images/logo/logo-dark.svg') }}" alt="Logo" />
-            <img x-show="!$store.sidebar.isExpanded && !$store.sidebar.isHovered && !$store.sidebar.isMobileOpen"
-                class="mx-auto" src="{{ asset('assets/images/logo/logo-icon.svg') }}" alt="Logo" width="32"
-                height="32" />
+            <span x-show="$store.sidebar.isExpanded || $store.sidebar.isHovered || $store.sidebar.isMobileOpen"
+                class="text-2xl font-black italic tracking-tight text-[#16b83e]">{{ config('app.name') }}</span>
+            <span x-show="!$store.sidebar.isExpanded && !$store.sidebar.isHovered && !$store.sidebar.isMobileOpen"
+                class="mx-auto text-xl font-black italic tracking-tight text-[#16b83e]">OR</span>
         </a>
     </div>
 
