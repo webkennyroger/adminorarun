@@ -49,7 +49,7 @@
                     @if ($group['badge'] > 0)
                         <span class="status-dot" data-state="warn" x-show="! open" aria-label="Há itens novos"></span>
                     @endif
-                    <x-ui.icon name="chevron-down" class="size-3.5 transition-transform" ::class="open ? '' : '-rotate-90'" />
+                    <x-ui.icon name="chevron-down" class="size-3.5 transition-transform" x-bind:class="open ? '' : '-rotate-90'" />
                 </button>
 
                 <ul class="mt-1 space-y-0.5 xl:group-data-[rail=true]/side:block" :class="open ? '' : 'hidden'">

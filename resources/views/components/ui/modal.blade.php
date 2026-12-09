@@ -97,9 +97,9 @@
                                 </span>
                             @endif
                             <div class="min-w-0">
-                                <h2 id="{{ $titleId }}" class="font-display truncate text-lg uppercase leading-tight">{!! $title !!}</h2>
+                                <h2 id="{{ $titleId }}" class="font-display truncate text-lg uppercase leading-tight">{{ $title }}</h2>
                                 @if ($subtitle)
-                                    <p class="label-caps mt-0.5 truncate !text-[10px] text-(--text-muted)">{!! $subtitle !!}</p>
+                                    <p class="label-caps mt-0.5 truncate !text-[10px] text-(--text-muted)">{{ $subtitle }}</p>
                                 @endif
                             </div>
                         </div>
