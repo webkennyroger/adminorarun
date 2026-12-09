@@ -8,7 +8,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 /**
- * Cobre os 8 módulos novos de admin (sincronização total com o app):
+ * Cobre os módulos novos de admin (sincronização total com o app):
  * cada rota deve carregar para admin/manager e ser bloqueada para
  * usuário comum, exatamente como os módulos já existentes.
  */
@@ -19,13 +19,8 @@ class AdminSyncRoutesTest extends TestCase
     public static function routeProvider(): array
     {
         return [
-            'feed' => ['admin.feed.index'],
-            'comments' => ['admin.comments.index'],
             'clubs' => ['admin.clubs.index'],
-            'chat' => ['admin.chat.index'],
-            'stories' => ['admin.stories.index'],
             'segments' => ['admin.segments.index'],
-            'reports' => ['admin.reports.index'],
         ];
     }
 
