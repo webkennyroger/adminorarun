@@ -17,7 +17,7 @@ services:
       - proxy
     healthcheck:
       # /up é o health check do Laravel: não consulta nenhum banco, então o painel
-      # continua saudável se o Supabase estiver fora.
+      # continua saudável mesmo que o banco esteja com problema.
       test: ["CMD", "curl", "-fsS", "http://127.0.0.1/up"]
       interval: 30s
       timeout: 5s

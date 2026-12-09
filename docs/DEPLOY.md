@@ -13,9 +13,8 @@ Caddy do ORAX (FrankenPHP/Caddy, escuta 80/443 e faz o HTTPS)
    │  reverse_proxy pela rede Docker externa  oraxadmin_default
    ▼
 adminorarun-app-1  (FrankenPHP, HTTP puro na porta 80)
-   ├── volume adminorarun_sqlite   → banco do painel (administradores, sessões, cache, auditoria)
+   ├── volume adminorarun_sqlite   → banco (usuários, atividades, sessões, cache)
    ├── volume adminorarun_storage  → storage do Laravel (logs de arquivo, cache de views)
-   └── conexão externa             → Postgres do Supabase hospedado (papel admin_panel, pelo pooler)
 ```
 
 - Projeto compose `adminorarun`, serviço `app`, contêiner `adminorarun-app-1`, imagem `adminorarun-admin:latest`.
@@ -25,8 +24,7 @@ adminorarun-app-1  (FrankenPHP, HTTP puro na porta 80)
   (`TRUSTED_PROXIES`, lido em `bootstrap/app.php`).
 - O front-end (Vite/Tailwind) é compilado dentro do `docker build` (estágio Node 22), não vem do `public/build`
   versionado: assim o build sempre corresponde ao código implantado.
-- Healthcheck: `GET /up` (health check do Laravel). Ele **não consulta nenhum banco**; se o Supabase cair, o
-  painel continua "saudável" e as telas que dependem dele é que mostram erro.
+- Healthcheck: `GET /up` (health check do Laravel), que não consulta o banco.
 
 ## Bloco no Caddyfile do ORAX
 
@@ -50,8 +48,7 @@ Tudo fica em `.env.docker` (não versionado; modelo em `.env.docker.example`). R
 |---|---|
 | Aplicação | `APP_KEY`, `APP_URL` (https), `APP_ENV=production`, `APP_DEBUG=false`, `TRUSTED_PROXIES` |
 | Logs | `LOG_CHANNEL=stderr` (ver com `docker compose logs`) |
-| Banco do painel (sqlite) | `DB_CONNECTION=sqlite`, `DB_DATABASE=/app/database/sqlite/database.sqlite` |
-| Supabase (banco do app) | `SUPABASE_DB_HOST/PORT/DATABASE/USERNAME/PASSWORD/SSLMODE`, `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` |
+| Banco (sqlite) | `DB_CONNECTION=sqlite`, `DB_DATABASE=/app/database/sqlite/database.sqlite` |
 | Primeiro administrador | `ADMIN_EMAIL`, `ADMIN_PASSWORD` |
 | Compose | `ADMINORARUN_BIND_ADDRESS`, `ADMINORARUN_HTTP_PORT`, `ADMINORARUN_PROXY_NETWORK` |
 
@@ -76,7 +73,7 @@ chmod 600 .env.docker
 # constrói a imagem e gera a APP_KEY (o --entrypoint pula a checagem de APP_KEY do entrypoint)
 docker compose --env-file .env.docker build
 docker compose --env-file .env.docker run --rm --no-deps --entrypoint php app artisan key:generate --show
-# edite .env.docker: APP_KEY, APP_URL, SUPABASE_*, ADMIN_EMAIL, ADMIN_PASSWORD
+# edite .env.docker: APP_KEY, APP_URL, ADMIN_EMAIL, ADMIN_PASSWORD
 
 ./deploy.sh --no-backup
 ```
@@ -84,7 +81,7 @@ docker compose --env-file .env.docker run --rm --no-deps --entrypoint php app ar
 O entrypoint (`docker/entrypoint.sh`) faz, a cada início do contêiner:
 
 1. exige `APP_KEY` e cria o arquivo sqlite se não existir;
-2. `php artisan migrate --force` (somente o sqlite do painel; **nunca** o Supabase);
+2. `php artisan migrate --force` (sqlite);
 3. se existir `database/seeders/AdminSeeder.php` **e** `ADMIN_EMAIL`/`ADMIN_PASSWORD` estiverem definidos,
    roda `php artisan db:seed --class=AdminSeeder --force`. O seeder deve ser idempotente (não duplicar o
    administrador nem trocar a senha de quem já existe). Ele roda antes do cache de configuração, então pode ler
@@ -138,42 +135,7 @@ docker compose --env-file .env.docker start app
 ```
 
 (Se o arquivo restaurado ficar com dono diferente de `www-data` (uid 33), rode `chown 33:33 /db/database.sqlite` no
-mesmo contêiner auxiliar.) O estado do app (perfis, posts, etc.) está no Supabase, que tem o backup próprio dele.
-
-## Senha do papel `admin_panel` no Supabase hospedado
-
-O painel não usa o `postgres` em produção: usa o papel `admin_panel`, criado pela migração do repositório do app
-(sem senha utilizável). A senha é definida **uma vez, direto no banco**, e vai só para o `.env.docker` do
-servidor; nunca para o git, para chats ou para arquivos de migração.
-
-1. Gere uma senha longa e aleatória na sua máquina (sem caracteres que compliquem URLs, ou use aspas):
-
-   ```bash
-   openssl rand -base64 36 | tr -d '/+=' | cut -c1-40
-   ```
-
-2. Defina-a conectando como dono do banco (SQL Editor do painel do Supabase, ou `psql` com a string de conexão
-   do projeto). Cole a senha só no momento de executar; evite deixá-la no histórico do shell
-   (use `read -s` + `\set` no `psql`, ou o SQL Editor):
-
-   ```sql
-   ALTER ROLE admin_panel WITH PASSWORD '<senha-gerada>';
-   ```
-
-3. No `.env.docker` do servidor, configure o pooler (IPv4) do projeto:
-
-   ```
-   SUPABASE_DB_HOST=<host do pooler, em Project Settings > Database > Connection pooling>
-   SUPABASE_DB_PORT=6543            # modo transação (o painel já desliga prepared statements nomeados)
-   SUPABASE_DB_USERNAME=admin_panel.<ref-do-projeto>
-   SUPABASE_DB_PASSWORD=<senha-gerada>
-   SUPABASE_DB_SSLMODE=require
-   ```
-
-4. `docker compose --env-file .env.docker up -d` (recria o contêiner com as variáveis novas) e abra uma tela do
-   painel que leia o Supabase para confirmar. Para trocar a senha depois, repita os passos 1 a 4.
-
-A `SUPABASE_SERVICE_ROLE_KEY` (Project Settings > API) também vai só no `.env.docker`.
+mesmo contêiner auxiliar.)
 
 ## Problemas comuns
 
@@ -181,5 +143,3 @@ A `SUPABASE_SERVICE_ROLE_KEY` (Project Settings > API) também vai só no `.env.
 - **502 do Caddy do ORAX:** o contêiner não está na rede `oraxadmin_default` ou não está `healthy`
   (`docker compose --env-file .env.docker ps`).
 - **Links/redirecionamentos em `http://`:** confira `APP_URL=https://...` e `TRUSTED_PROXIES`.
-- **Tela do Supabase com erro, painel no ar:** esperado quando o banco do app está inacessível; confira host, porta,
-  usuário (`admin_panel.<ref>`) e senha.

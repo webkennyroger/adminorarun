@@ -1,7 +1,6 @@
 <?php
 
 use Illuminate\Http\Middleware\TrustProxies;
-use Illuminate\Support\Facades\DB;
 
 afterEach(function () {
     putenv('TRUSTED_PROXIES');
@@ -26,13 +25,8 @@ function bootWithTrustedProxies(?string $value): void
     test()->refreshApplication();
 }
 
-test('the health check answers without touching the Supabase database', function () {
-    // Se o painel consultasse o Supabase, uma conexão inalcançável derrubaria o /up.
-    config(['database.connections.supabase.host' => '203.0.113.1', 'database.connections.supabase.port' => '1']);
-
+test('the health check answers', function () {
     $this->get('/up')->assertOk();
-
-    expect(array_key_exists('supabase', DB::getConnections()))->toBeFalse();
 });
 
 test('behind a trusted proxy the panel sees the original https request', function () {
@@ -74,8 +68,6 @@ test('the production env example is safe and complete', function () {
 
     expect($values)->toHaveKeys([
         'APP_KEY', 'APP_URL', 'TRUSTED_PROXIES', 'DB_DATABASE', 'ADMIN_EMAIL', 'ADMIN_PASSWORD',
-        'SUPABASE_DB_HOST', 'SUPABASE_DB_PORT', 'SUPABASE_DB_DATABASE', 'SUPABASE_DB_USERNAME',
-        'SUPABASE_DB_PASSWORD', 'SUPABASE_DB_SSLMODE', 'SUPABASE_URL', 'SUPABASE_SERVICE_ROLE_KEY',
     ])
         ->and($values['APP_ENV'])->toBe('production')
         ->and($values['APP_DEBUG'])->toBe('false')
@@ -83,7 +75,7 @@ test('the production env example is safe and complete', function () {
         ->and($values['LOG_CHANNEL'])->toBe('stderr');
 
     // Nenhum segredo no exemplo.
-    foreach (['APP_KEY', 'ADMIN_EMAIL', 'ADMIN_PASSWORD', 'SUPABASE_DB_PASSWORD', 'SUPABASE_SERVICE_ROLE_KEY'] as $secret) {
+    foreach (['APP_KEY', 'ADMIN_EMAIL', 'ADMIN_PASSWORD'] as $secret) {
         expect($values[$secret])->toBe('');
     }
 });
