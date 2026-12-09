@@ -1,4 +1,4 @@
-<x-layouts.auth>
+<x-layouts.auth :title="__('Authentication Code')">
     <div class="flex flex-col gap-6">
         <div
             class="relative w-full h-auto"
@@ -56,7 +56,7 @@
 
                     <div x-show="showRecoveryInput">
                         <div class="my-5">
-                            <flux:input
+                            <x-ui.input
                                 type="text"
                                 name="recovery_code"
                                 x-ref="recovery_code"
@@ -67,24 +67,16 @@
                         </div>
 
                         @error('recovery_code')
-                            <flux:text color="red">
-                                {{ $message }}
-                            </flux:text>
+                            <p class="text-xs text-(--c-danger-ink)">{{ $message }}</p>
                         @enderror
                     </div>
 
-                    <flux:button
-                        variant="primary"
-                        type="submit"
-                        class="w-full"
-                    >
-                        {{ __('Continue') }}
-                    </flux:button>
+                    <x-ui.button type="submit" class="w-full">{{ __('Continue') }}</x-ui.button>
                 </div>
 
                 <div class="mt-5 space-x-0.5 text-sm leading-5 text-center">
-                    <span class="opacity-50">{{ __('or you can') }}</span>
-                    <div class="inline font-medium underline cursor-pointer opacity-80">
+                    <span class="text-(--text-muted)">{{ __('or you can') }}</span>
+                    <div class="inline cursor-pointer text-(--accent-blue) underline-offset-2 hover:underline">
                         <span x-show="!showRecoveryInput" @click="toggleInput()">{{ __('login using a recovery code') }}</span>
                         <span x-show="showRecoveryInput" @click="toggleInput()">{{ __('login using an authentication code') }}</span>
                     </div>

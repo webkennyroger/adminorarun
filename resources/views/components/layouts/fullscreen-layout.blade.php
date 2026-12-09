@@ -1,3 +1,7 @@
+{{--
+    Página inteira sem menu (erros, avisos). Mesmo tema do painel: papel claro / escuro pela classe "dark" no <html>.
+    <x-layouts.fullscreen-layout :title="'Erro'">…</x-layouts.fullscreen-layout>   ·   title: texto do <title>
+--}}
 <!DOCTYPE html>
 <html lang="{{ str_replace('_', '-', app()->getLocale()) }}" class="h-full">
 
@@ -6,49 +10,23 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="csrf-token" content="{{ csrf_token() }}">
 
-    <title>{{ $title ?? 'Dashboard' }} | {{ config('app.name') }}</title>
+    <title>{{ $title ?? 'Painel' }} | {{ config('app.name') }}</title>
 
-    <!-- Scripts -->
-    @vite(['resources/css/app.css', 'resources/js/app.js'])
-
-    <!-- Theme Store -->
-
-
-    <!-- Apply dark mode immediately to prevent flash -->
     <script>
         (function () {
-            const savedTheme = localStorage.getItem('theme');
-            const systemTheme = window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
-            const theme = savedTheme || systemTheme;
-            if (theme === 'dark') {
-                document.documentElement.classList.add('dark');
-            } else {
-                document.documentElement.classList.remove('dark');
-            }
+            const saved = localStorage.getItem('theme');
+            const dark = saved ? saved === 'dark' : window.matchMedia('(prefers-color-scheme: dark)').matches;
+            document.documentElement.classList.toggle('dark', dark);
         })();
     </script>
+
+    @vite(['resources/css/app.css', 'resources/js/app.js'])
 </head>
 
-<body x-data="{ 'loaded': true}" x-init="$store.sidebar.isExpanded = window.innerWidth >= 1280;
-const checkMobile = () => {
-    if (window.innerWidth < 1280) {
-        $store.sidebar.setMobileOpen(false);
-        $store.sidebar.isExpanded = false;
-    } else {
-        $store.sidebar.isMobileOpen = false;
-        $store.sidebar.isExpanded = true;
-    }
-};
-window.addEventListener('resize', checkMobile);">
-
-    {{-- preloader --}}
-    <x-common.preloader />
-    {{-- preloader end --}}
-
+<body x-data class="min-h-screen bg-(--bg-base) text-(--text-primary) antialiased">
     {{ $slot }}
 
+    @stack('scripts')
 </body>
-
-@stack('scripts')
 
 </html>

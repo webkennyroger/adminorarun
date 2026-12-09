@@ -1,3 +1,9 @@
+{{--
+    Layout único das telas do painel: menu lateral numerado, cabeçalho fixo e conteúdo.
+    Uso nas telas Livewire (#[Layout('components.layouts.app')]) ou direto: <x-layouts.app :title="'Usuários'">…</x-layouts.app>
+    Contrato: $slot (conteúdo), $title (opcional, vai no <title>), @stack('styles') e @stack('scripts') ficam no <head>/final da página.
+    Inclui: link "Pular para o conteúdo", <x-ui.confirm-modal /> (confirmAction), <x-toast.container />, @fluxScripts e @livewireScripts.
+--}}
 <!DOCTYPE html>
 <html lang="{{ str_replace('_', '-', app()->getLocale()) }}" flux-appearance="system">
 
@@ -5,37 +11,29 @@
     @include('partials.head')
 </head>
 
-<body x-data="{ loaded: true }" class="min-h-screen bg-zinc-50 dark:bg-zinc-900 transition-colors duration-300">
-    {{-- preloader --}}
-    <x-common.preloader />
+<body x-data class="min-h-screen bg-(--bg-base) text-(--text-primary) antialiased">
+    <a href="#conteudo" class="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[100] focus:bg-(--accent-gold) focus:px-4 focus:py-2 focus:text-(--text-on-gold)">
+        Pular para o conteúdo
+    </a>
 
-    <!-- ===== Page Wrapper Start ===== -->
-    <div class="min-h-screen xl:flex">
-        <!-- ===== Sidebar Start ===== -->
-        <x-layouts.sidebar.sidebar />
+    <x-layouts.admin-sidebar />
 
-        <!-- ===== Content Area Start ===== -->
-        <div class="flex-1 transition-all duration-300 ease-in-out xl:ml-[90px]" :class="{
-                'xl:ml-[290px]': $store.sidebar.isExpanded || $store.sidebar.isHovered,
-                'xl:ml-[90px]': !$store.sidebar.isExpanded && !$store.sidebar.isHovered,
-                'ml-0': $store.sidebar.isMobileOpen
-            }">
-            <!-- ===== Header Start ===== -->
-            <x-layouts.header.app-header />
+    <div class="min-h-screen transition-[padding] duration-200 ease-out xl:pl-[272px]"
+        :class="{ 'xl:!pl-[84px]': ! $store.sidebar.isExpanded }">
+        <x-layouts.admin-header />
 
-            <main class="p-4 mx-auto max-w-(--breakpoint-2xl) md:p-6 transition-all duration-300">
-                {{ $slot }}
-            </main>
-        </div>
+        <main id="conteudo" class="mx-auto max-w-(--breakpoint-2xl) p-4 md:p-6">
+            {{ $slot }}
+        </main>
     </div>
 
-    <!-- Toast Container -->
+    <x-ui.confirm-modal />
     <x-toast.container />
 
-    @if(session('message'))
+    @if (session('message'))
         <script>
             document.addEventListener('DOMContentLoaded', () => {
-                window.showToast('success', "{{ session('message') }}");
+                window.showToast('success', @js(session('message')));
             });
         </script>
     @endif

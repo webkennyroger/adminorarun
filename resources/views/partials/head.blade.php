@@ -23,37 +23,6 @@
 
 @vite(['resources/css/app.css', 'resources/js/app.js'])
 
-<!-- Stores Initialization -->
-<script>
-    function initGlobalStores() {
-        if (!window.Alpine) return;
-
-        // Sidebar Store
-        if (!Alpine.store('sidebar')) {
-            Alpine.store('sidebar', {
-                isExpanded: window.innerWidth >= 1280,
-                isMobileOpen: false,
-                isHovered: false,
-                init() {
-                    window.addEventListener('resize', () => {
-                        if (window.innerWidth < 1280) {
-                            this.isMobileOpen = false;
-                            this.isExpanded = false;
-                        } else {
-                            this.isMobileOpen = false;
-                            this.isExpanded = true;
-                        }
-                    });
-                },
-                toggleExpanded() { this.isExpanded = !this.isExpanded; this.isMobileOpen = false; },
-                setMobileOpen(val) { this.isMobileOpen = val; },
-                setHovered(val) { if (window.innerWidth >= 1280 && !this.isExpanded) this.isHovered = val; }
-            });
-        }
-    }
-
-    document.addEventListener('alpine:init', initGlobalStores);
-</script>
 
 @livewireStyles
 @stack('styles')

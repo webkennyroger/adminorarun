@@ -1,9 +1,8 @@
+{{-- Mensagem de status da sessão (ex.: link de redefinição enviado). Não aparece sem status. --}}
 @props([
     'status',
 ])
 
 @if ($status)
-    <div {{ $attributes->merge(['class' => 'font-medium text-sm text-green-600']) }}>
-        {{ $status }}
-    </div>
+    <x-ui.alert variant="success" {{ $attributes }}>{{ $status }}</x-ui.alert>
 @endif
