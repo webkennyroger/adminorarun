@@ -14,9 +14,6 @@ mkdir -p storage/app/public storage/framework/cache/data storage/framework/sessi
     storage/framework/views storage/logs "$(dirname "$DB_DATABASE")"
 touch "$DB_DATABASE"
 
-# Imagens enviadas (avatares, fotos) ficam em storage/app/public e são servidas por public/storage.
-[ -e public/storage ] || php artisan storage:link --quiet
-
 # Descarta caches de um start anterior (reinício do mesmo contêiner) antes de migrar/semear.
 # Não usa optimize:clear: ele limpa o cache de dados, que mora numa tabela ainda não migrada.
 rm -f bootstrap/cache/config.php bootstrap/cache/events.php bootstrap/cache/routes-v7.php
