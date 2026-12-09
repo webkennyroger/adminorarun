@@ -323,7 +323,9 @@
             this.editor = new Editor({
                 element: this.$refs.editor,
                 extensions: [
-                    StarterKit,
+                    // O StarterKit 3 já traz Link e Underline: desligados aqui
+                    // porque as versões configuradas abaixo é que valem.
+                    StarterKit.configure({ link: false, underline: false }),
                     Image.configure({
                         inline: true,
                         allowBase64: true,

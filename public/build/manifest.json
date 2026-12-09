@@ -1,15 +1,15 @@
 {
   "resources/css/app.css": {
-    "file": "assets/app-SccJ4Y0o.css",
-    "src": "resources/css/app.css",
-    "isEntry": true,
+    "file": "assets/app-IBhfqpMj.css",
     "name": "app",
     "names": [
       "app.css"
-    ]
+    ],
+    "src": "resources/css/app.css",
+    "isEntry": true
   },
   "resources/js/app.js": {
-    "file": "assets/app-Bh8XyC6g.js",
+    "file": "assets/app-BlVmea5c.js",
     "name": "app",
     "src": "resources/js/app.js",
     "isEntry": true,
@@ -19,11 +19,11 @@
       "resources/js/components/quill-editor.js"
     ],
     "css": [
-      "assets/app-BxZQYbRh.css"
+      "assets/app-DvFdV7O_.css"
     ]
   },
   "resources/js/components/calendar-init.js": {
-    "file": "assets/calendar-init-BPGt46Me.js",
+    "file": "assets/calendar-init-C_hblrn0.js",
     "name": "calendar-init",
     "src": "resources/js/components/calendar-init.js",
     "isDynamicEntry": true,
@@ -32,13 +32,13 @@
     ]
   },
   "resources/js/components/goals-chart.js": {
-    "file": "assets/goals-chart-D0Y0GDq7.js",
+    "file": "assets/goals-chart-D3XpX5LU.js",
     "name": "goals-chart",
     "src": "resources/js/components/goals-chart.js",
     "isDynamicEntry": true
   },
   "resources/js/components/quill-editor.js": {
-    "file": "assets/quill-editor-CXM9C2Sb.js",
+    "file": "assets/quill-editor-BKZUTZMR.js",
     "name": "quill-editor",
     "src": "resources/js/components/quill-editor.js",
     "isDynamicEntry": true

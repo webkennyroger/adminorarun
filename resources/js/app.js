@@ -27,7 +27,7 @@ import TiptapPlaceholder from "@tiptap/extension-placeholder";
 import TiptapTextAlign from "@tiptap/extension-text-align";
 import TiptapUnderline from "@tiptap/extension-underline";
 import TiptapHighlight from "@tiptap/extension-highlight";
-import TiptapTable from "@tiptap/extension-table";
+import { Table as TiptapTable } from "@tiptap/extension-table";
 import TiptapTableRow from "@tiptap/extension-table-row";
 import TiptapTableCell from "@tiptap/extension-table-cell";
 import TiptapTableHeader from "@tiptap/extension-table-header";
