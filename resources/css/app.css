@@ -1047,7 +1047,7 @@
     .admin-table tbody tr:hover > td {
         background-color: var(--bg-hover);
     }
-    .admin-table tbody tr:has(input[type="checkbox"]:checked) > td {
+    .admin-table tbody tr:has(.check-box:checked) > td {
         background-color: var(--accent-blue-soft);
     }
     .admin-table-footer {

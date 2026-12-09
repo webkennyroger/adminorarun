@@ -115,6 +115,61 @@ class UserIndexTest extends TestCase
         ]);
     }
 
+    public function test_status_filter_separates_subscribers_free_and_inactive_users()
+    {
+        $admin = $this->admin();
+        User::factory()->create(['name' => 'Assinante Pro'])->profile()->update(['plan' => 'monthly']);
+        User::factory()->create(['name' => 'Gratuito Free'])->profile()->update(['plan' => 'free']);
+        User::factory()->create(['name' => 'Inativo Off'])->profile()->update(['status' => 'inactive']);
+
+        Livewire::actingAs($admin)
+            ->test(UserIndex::class)
+            ->call('setStatus', 'premium')
+            ->assertSee('Assinante Pro')
+            ->assertDontSee('Gratuito Free')
+            ->call('setStatus', 'free')
+            ->assertSee('Gratuito Free')
+            ->assertDontSee('Assinante Pro')
+            ->call('setStatus', 'inactive')
+            ->assertSee('Inativo Off')
+            ->assertDontSee('Gratuito Free')
+            ->call('setStatus', 'bogus')
+            ->assertSet('status', '');
+    }
+
+    public function test_select_all_matching_spans_pages_and_bulk_delete_keeps_the_logged_admin()
+    {
+        $admin = $this->admin();
+        User::factory()->count(12)->create();
+
+        Livewire::actingAs($admin)
+            ->test(UserIndex::class)
+            ->call('selectAllMatching')
+            ->assertSet('allMatching', true)
+            ->assertCount('selected', 13)
+            ->call('deleteSelected')
+            ->assertSet('selected', [])
+            ->assertSet('allMatching', false);
+
+        $this->assertDatabaseCount('users', 1);
+        $this->assertDatabaseHas('users', ['id' => $admin->id]);
+    }
+
+    public function test_photo_can_be_removed_when_editing_a_user()
+    {
+        $admin = $this->admin();
+        $user = User::factory()->create();
+        $user->profile()->update(['image' => 'profile-photos/old.jpg']);
+
+        Livewire::actingAs($admin)
+            ->test(UserIndex::class)
+            ->call('edit', $user->id)
+            ->set('removePhoto', true)
+            ->call('update');
+
+        $this->assertNull($user->profile()->first()->image);
+    }
+
     public function test_regular_user_is_forbidden_from_users_index_route()
     {
         $user = User::factory()->create();

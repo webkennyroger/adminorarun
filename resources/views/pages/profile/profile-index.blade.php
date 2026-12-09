@@ -1,55 +1,59 @@
-<x-layouts.app>
-    <div class="max-w-4xl mx-auto space-y-6">
-        <div class="flex items-center gap-4 p-6 bg-white rounded-2xl shadow dark:bg-zinc-800">
-            <img src="{{ $user->image_url }}" alt="{{ $user->name }}" class="w-20 h-20 rounded-full object-cover">
-            <div>
-                <h1 class="text-xl font-bold text-zinc-900 dark:text-white">{{ $user->name }}</h1>
-                <p class="text-sm text-zinc-500 dark:text-zinc-400">{{ $user->email }}</p>
-                <div class="flex gap-2 mt-2">
-                    <span class="px-2 py-0.5 text-xs font-medium rounded-full bg-brand-100 text-brand-700 dark:bg-brand-500/20 dark:text-brand-400">
-                        {{ ucfirst($user->profile?->role ?? 'user') }}
-                    </span>
-                    @if($user->profile?->plan)
-                        <span class="px-2 py-0.5 text-xs font-medium rounded-full bg-zinc-100 text-zinc-700 dark:bg-zinc-700 dark:text-zinc-300">
-                            {{ ucfirst($user->profile->plan) }}
-                        </span>
-                    @endif
+@php
+    $profile = $user->profile;
+    $roleLabels = ['admin' => 'Administrador', 'manager' => 'Gerente', 'user' => 'Usuário'];
+    $role = $profile?->role ?? 'user';
+    $plan = $profile?->plan;
+    $isActive = ($profile?->status ?? 'active') === 'active';
+    $activitiesCount = $user->activities()->count();
+    $rows = [
+        'Apelido' => $profile?->nickname ? '@'.$profile->nickname : null,
+        'Sobrenome' => $profile?->last_name,
+        'Telefone' => $profile?->phone,
+        'Cidade/Estado' => $profile?->city ? $profile->city.($profile->state ? ' / '.$profile->state : '') : null,
+        'Membro desde' => $user->created_at?->format('d/m/Y'),
+    ];
+@endphp
+
+<x-layouts.app :title="$user->name">
+    <x-admin.page-header :title="$user->name" :breadcrumbs="[['label' => 'Painel', 'href' => route('dashboard')], ['label' => 'Usuários', 'href' => route('users.index')], ['label' => $user->name]]">
+        <x-slot:actions>
+            <x-ui.button :href="route('users.index')" variant="secondary" icon="arrow-left">Voltar</x-ui.button>
+        </x-slot:actions>
+    </x-admin.page-header>
+
+    <div class="space-y-6">
+        <x-ui.card>
+            <div class="flex flex-col gap-5 sm:flex-row sm:items-center">
+                <x-ui.avatar :src="$user->image_url" :name="$user->name" size="xl" />
+                <div class="min-w-0 flex-1">
+                    <p class="num truncate text-[13px] text-(--text-secondary)">{{ $user->email }}</p>
+                    <div class="mt-3 flex flex-wrap gap-2">
+                        <x-ui.badge variant="info">{{ $roleLabels[$role] ?? ucfirst($role) }}</x-ui.badge>
+                        @if ($plan)
+                            <x-ui.badge :variant="$plan === 'free' ? 'neutral' : 'primary'">{{ $plan === 'free' ? 'Gratuito' : 'Assinante' }}</x-ui.badge>
+                        @endif
+                        <x-ui.badge :variant="$isActive ? 'success' : 'danger'" dot>{{ $isActive ? 'Ativo' : 'Inativo' }}</x-ui.badge>
+                    </div>
                 </div>
             </div>
-        </div>
+        </x-ui.card>
 
-        <div class="grid grid-cols-1 gap-6 sm:grid-cols-2">
-            <div class="p-6 bg-white rounded-2xl shadow dark:bg-zinc-800">
-                <h2 class="mb-4 font-semibold text-zinc-900 dark:text-white">Dados do Perfil</h2>
-                <dl class="space-y-2 text-sm">
-                    <div class="flex justify-between">
-                        <dt class="text-zinc-500 dark:text-zinc-400">Apelido</dt>
-                        <dd class="text-zinc-900 dark:text-zinc-100">{{ $user->profile?->nickname ?? '—' }}</dd>
-                    </div>
-                    <div class="flex justify-between">
-                        <dt class="text-zinc-500 dark:text-zinc-400">Telefone</dt>
-                        <dd class="text-zinc-900 dark:text-zinc-100">{{ $user->profile?->phone ?? '—' }}</dd>
-                    </div>
-                    <div class="flex justify-between">
-                        <dt class="text-zinc-500 dark:text-zinc-400">Cidade/Estado</dt>
-                        <dd class="text-zinc-900 dark:text-zinc-100">{{ $user->profile?->city ?? '—' }}{{ $user->profile?->state ? '/'.$user->profile->state : '' }}</dd>
-                    </div>
-                    <div class="flex justify-between">
-                        <dt class="text-zinc-500 dark:text-zinc-400">Membro desde</dt>
-                        <dd class="text-zinc-900 dark:text-zinc-100">{{ $user->created_at->format('d/m/Y') }}</dd>
-                    </div>
+        <div class="grid grid-cols-1 gap-6 lg:grid-cols-3">
+            <x-ui.card title="Dados do perfil" :padding="false" class="lg:col-span-2">
+                <dl>
+                    @foreach ($rows as $label => $value)
+                        <div class="flex items-baseline justify-between gap-6 px-5 py-3 {{ $loop->first ? '' : 'hairline-t' }}">
+                            <dt class="label-caps shrink-0 !text-[10px] text-(--text-muted)">{{ $label }}</dt>
+                            <dd class="num min-w-0 truncate text-right text-[13px] text-(--text-primary)">{{ $value ?: '—' }}</dd>
+                        </div>
+                    @endforeach
                 </dl>
-            </div>
+            </x-ui.card>
 
-            <div class="p-6 bg-white rounded-2xl shadow dark:bg-zinc-800">
-                <h2 class="mb-4 font-semibold text-zinc-900 dark:text-white">Atividades</h2>
-                <p class="text-3xl font-bold text-zinc-900 dark:text-white">{{ $user->activities()->count() }}</p>
-                <p class="text-sm text-zinc-500 dark:text-zinc-400">atividades registradas</p>
-            </div>
+            <x-ui.card title="Atividades" shape="alt">
+                <p class="font-display text-[2.5rem] leading-none tnum text-(--accent-blue)">{{ number_format($activitiesCount, 0, ',', '.') }}</p>
+                <p class="label-caps mt-2 !text-[10px] text-(--text-muted)">{{ $activitiesCount === 1 ? 'atividade registrada' : 'atividades registradas' }}</p>
+            </x-ui.card>
         </div>
-
-        <a href="{{ route('users.index') }}" class="inline-block text-sm font-medium text-zinc-500 hover:text-zinc-700 dark:text-zinc-400">
-            &larr; Voltar para gestão de usuários
-        </a>
     </div>
 </x-layouts.app>
