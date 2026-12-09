@@ -132,6 +132,12 @@ class CategoryIndex extends Component
         }
     }
 
+    public function clearSelection()
+    {
+        $this->selected = [];
+        $this->selectAll = false;
+    }
+
     public function deleteSelected()
     {
         $count = count($this->selected);
@@ -155,6 +161,7 @@ class CategoryIndex extends Component
     {
         $this->resetForm();
         $this->showModal = true;
+        $this->dispatch('open-modal', 'category-form');
     }
 
     public function edit(Category $category)
@@ -164,6 +171,7 @@ class CategoryIndex extends Component
         $this->name = $category->name;
         $this->color = $category->color;
         $this->showModal = true;
+        $this->dispatch('open-modal', 'category-form');
     }
 
     public function save()
@@ -194,6 +202,7 @@ class CategoryIndex extends Component
 
         $this->showModal = false;
         $this->resetForm();
+        $this->dispatch('close-modal', 'category-form');
     }
 
     public function confirmDelete(Category $category)
@@ -202,8 +211,12 @@ class CategoryIndex extends Component
         $this->confirmingDeletion = true;
     }
 
-    public function delete()
+    public function delete($id = null)
     {
+        if ($id !== null) {
+            $this->categoryToDelete = Category::findOrFail($id);
+        }
+
         if ($this->categoryToDelete) {
             $categoryName = $this->categoryToDelete->name;
             $this->categoryToDelete->delete();

@@ -56,7 +56,22 @@ class ChallengeIndex extends Component
 
     public $is_featured = false;
 
+    public bool $removeImage = false;
+
+    // Muda a cada abertura do formulário: o editor de texto recomeça com o conteúdo do registro.
+    public int $formVersion = 0;
+
     protected $queryString = ['search'];
+
+    protected $validationAttributes = [
+        'title' => 'título',
+        'description' => 'descrição',
+        'start_date' => 'data de início',
+        'end_date' => 'data de fim',
+        'goal_km' => 'meta',
+        'category_id' => 'categoria',
+        'image' => 'capa',
+    ];
 
     private function getChallengesQuery()
     {
@@ -89,6 +104,12 @@ class ChallengeIndex extends Component
                 ->toArray();
             $this->selectAll = true;
         }
+    }
+
+    public function clearSelection()
+    {
+        $this->selected = [];
+        $this->selectAll = false;
     }
 
     public function deleteSelected()
@@ -128,12 +149,14 @@ class ChallengeIndex extends Component
     {
         $this->selectedChallenge = Challenge::with('category')->findOrFail($id);
         $this->showViewModal = true;
+        $this->dispatch('open-modal', 'challenge-detail');
     }
 
     public function closeViewModal()
     {
         $this->showViewModal = false;
         $this->selectedChallenge = null;
+        $this->dispatch('close-modal', 'challenge-detail');
     }
 
     public function edit($id)
@@ -150,8 +173,13 @@ class ChallengeIndex extends Component
         $this->category_id = $challenge->category_id;
         $this->is_featured = $challenge->is_featured;
         $this->existing_image = $challenge->image;
+        $this->image = null;
+        $this->removeImage = false;
+        $this->resetValidation();
 
+        $this->formVersion++;
         $this->showEditModal = true;
+        $this->dispatch('open-modal', 'challenge-form');
     }
 
     public function update()
@@ -173,6 +201,8 @@ class ChallengeIndex extends Component
 
         if ($this->image) {
             $data['image'] = $this->image->store('challenges', 'public');
+        } elseif ($this->removeImage) {
+            $data['image'] = null;
         }
 
         if ($this->is_featured) {
@@ -182,16 +212,18 @@ class ChallengeIndex extends Component
         $challenge->update($data);
 
         $this->showEditModal = false;
-        $this->reset(['challengeId', 'title', 'description', 'start_date', 'end_date', 'goal_km', 'category_id', 'image', 'existing_image', 'is_featured']);
+        $this->reset(['challengeId', 'title', 'description', 'start_date', 'end_date', 'goal_km', 'category_id', 'image', 'existing_image', 'is_featured', 'removeImage']);
 
+        $this->dispatch('close-modal', 'challenge-form');
         $this->dispatch('toast', ['type' => 'info', 'message' => 'Desafio atualizado com sucesso!']);
     }
 
     public function closeEditModal()
     {
         $this->showEditModal = false;
-        $this->reset(['challengeId', 'title', 'description', 'start_date', 'end_date', 'goal_km', 'category_id', 'image', 'existing_image', 'is_featured']);
+        $this->reset(['challengeId', 'title', 'description', 'start_date', 'end_date', 'goal_km', 'category_id', 'image', 'existing_image', 'is_featured', 'removeImage']);
         $this->resetValidation();
+        $this->dispatch('close-modal', 'challenge-form');
     }
 
     public function confirmDelete($id)
@@ -200,8 +232,10 @@ class ChallengeIndex extends Component
         $this->confirmingDeletion = true;
     }
 
-    public function delete()
+    public function delete($id = null)
     {
+        $this->challengeId = $id ?? $this->challengeId;
+
         if ($this->challengeId) {
             Challenge::findOrFail($this->challengeId)->delete();
             $this->confirmingDeletion = false;
@@ -222,9 +256,11 @@ class ChallengeIndex extends Component
 
     public function create()
     {
-        $this->reset(['challengeId', 'title', 'description', 'start_date', 'end_date', 'goal_km', 'category_id', 'image', 'existing_image', 'is_featured']);
+        $this->reset(['challengeId', 'title', 'description', 'start_date', 'end_date', 'goal_km', 'category_id', 'image', 'existing_image', 'is_featured', 'removeImage']);
         $this->resetValidation();
+        $this->formVersion++;
         $this->showCreateModal = true;
+        $this->dispatch('open-modal', 'challenge-form');
     }
 
     public function save()
@@ -254,14 +290,16 @@ class ChallengeIndex extends Component
         auth()->user()->notify(new ChallengeCreated($challenge));
 
         $this->showCreateModal = false;
-        $this->reset(['challengeId', 'title', 'description', 'start_date', 'end_date', 'goal_km', 'category_id', 'image', 'existing_image', 'is_featured']);
+        $this->reset(['challengeId', 'title', 'description', 'start_date', 'end_date', 'goal_km', 'category_id', 'image', 'existing_image', 'is_featured', 'removeImage']);
 
+        $this->dispatch('close-modal', 'challenge-form');
         $this->dispatch('toast', ['type' => 'success', 'message' => 'Desafio criado com sucesso!']);
     }
 
     public function closeCreateModal()
     {
         $this->showCreateModal = false;
+        $this->dispatch('close-modal', 'challenge-form');
     }
 
     public function render()

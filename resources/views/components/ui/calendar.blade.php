@@ -64,6 +64,8 @@
         select(day) {
             if (! day) return;
             this.selected = this.dateString(day);
+            // O x-modelable nem sempre devolve o valor ao x-data do pai (ex.: x-ui.date-picker): avisa por evento.
+            this.$dispatch('calendar-change', this.selected);
         },
     }"
     x-modelable="selected"

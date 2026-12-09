@@ -11,7 +11,6 @@
         content: @js($value),
         placeholder: '{{ $placeholder }}'
     })"
-    x-init="init()"
     class="border border-(--border-color) rounded-lg overflow-hidden"
 >
     {{-- Toolbar --}}

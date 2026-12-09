@@ -167,4 +167,61 @@ class ChallengeIndexTest extends TestCase
             ->get(route('admin.challenges.index'))
             ->assertForbidden();
     }
+
+    public function test_create_and_edit_open_the_form_modal_in_the_browser()
+    {
+        $admin = $this->admin();
+        $challenge = Challenge::factory()->create();
+
+        Livewire::actingAs($admin)
+            ->test(ChallengeIndex::class)
+            ->call('create')
+            ->assertDispatched('open-modal', 'challenge-form')
+            ->call('edit', $challenge->id)
+            ->assertDispatched('open-modal', 'challenge-form')
+            ->call('update')
+            ->assertDispatched('close-modal', 'challenge-form');
+    }
+
+    public function test_can_delete_challenge_by_id_from_the_confirm_dialog()
+    {
+        $admin = $this->admin();
+        $challenge = Challenge::factory()->create();
+
+        Livewire::actingAs($admin)
+            ->test(ChallengeIndex::class)
+            ->call('delete', $challenge->id)
+            ->assertSet('confirmingDeletion', false);
+
+        $this->assertSoftDeleted('challenges', ['id' => $challenge->id]);
+    }
+
+    public function test_can_remove_the_cover_image_when_editing()
+    {
+        $admin = $this->admin();
+        $challenge = Challenge::factory()->create(['image' => 'challenges/capa.jpg']);
+
+        Livewire::actingAs($admin)
+            ->test(ChallengeIndex::class)
+            ->call('edit', $challenge->id)
+            ->assertSet('existing_image', 'challenges/capa.jpg')
+            ->set('removeImage', true)
+            ->call('update')
+            ->assertSet('removeImage', false);
+
+        $this->assertNull($challenge->fresh()->image);
+    }
+
+    public function test_clear_selection_empties_the_selected_rows()
+    {
+        $admin = $this->admin();
+        $challenge = Challenge::factory()->create();
+
+        Livewire::actingAs($admin)
+            ->test(ChallengeIndex::class)
+            ->set('selected', [$challenge->id])
+            ->call('clearSelection')
+            ->assertSet('selected', [])
+            ->assertSet('selectAll', false);
+    }
 }

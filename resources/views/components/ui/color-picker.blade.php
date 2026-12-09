@@ -25,15 +25,15 @@
     class="space-y-1.5"
 >
     @if($label)
-        <label class="block text-sm font-medium" style="color: var(--text-secondary);">
+        <label class="label-caps block text-(--text-secondary)">
             {{ $label }}
         </label>
     @endif
 
     <div class="flex items-center gap-2">
         <div
-            class="relative shrink-0 w-11 h-11 rounded-xl overflow-hidden"
-            style="border: 1px solid {{ $error ? 'rgba(239, 68, 68, 0.5)' : 'var(--border-color)' }};"
+            class="relative shrink-0 w-11 h-11 overflow-hidden"
+            style="border: 1px solid {{ $error ? 'var(--c-danger)' : 'var(--border-input)' }};"
         >
             <input
                 type="color"
@@ -49,12 +49,10 @@
             x-model="hex"
             @input="hex = normalize($event.target.value)"
             {{ $attributes->whereDoesntStartWith('wire:model')->merge([
-                'class' => 'flex-1 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500/40 focus:border-emerald-500 transition-all duration-200 px-4 py-2.5 text-sm font-mono ' .
-                    ($error ? 'border-red-500/50 focus:ring-red-500/40' : ''),
+                'class' => 'field-control flex-1 font-mono',
                 'placeholder' => '#10b981',
                 'maxlength' => 9,
             ]) }}
-            style="background-color: var(--bg-input); border: 1px solid {{ $error ? 'rgba(239, 68, 68, 0.5)' : 'var(--border-color)' }}; color: var(--text-primary);"
         />
     </div>
 
@@ -64,8 +62,8 @@
                 <button
                     type="button"
                     @click="hex = '{{ $swatch }}'"
-                    class="w-6 h-6 rounded-full transition-transform duration-150 hover:scale-110 border-2"
-                    :class="hex.toLowerCase() === '{{ strtolower($swatch) }}' ? 'border-emerald-500 scale-110' : 'border-[var(--border-color)]'"
+                    class="size-6 border-2 transition-transform duration-150 hover:scale-110"
+                    :class="hex.toLowerCase() === '{{ strtolower($swatch) }}' ? 'border-(--accent-blue) scale-110' : 'border-(--border-color)'"
                     style="background-color: {{ $swatch }};"
                     aria-label="{{ $swatch }}"
                 ></button>
@@ -74,8 +72,8 @@
     @endif
 
     @if($error)
-        <p class="text-xs text-red-400 mt-1.5">{{ $error }}</p>
+        <p class="mt-1.5 text-xs text-(--c-danger-ink)">{{ $error }}</p>
     @elseif($hint)
-        <p class="text-xs mt-1.5" style="color: var(--text-muted);">{{ $hint }}</p>
+        <p class="mt-1.5 text-xs text-(--text-muted)">{{ $hint }}</p>
     @endif
 </div>
