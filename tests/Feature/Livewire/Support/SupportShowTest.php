@@ -125,4 +125,25 @@ class SupportShowTest extends TestCase
             ->patch(route('support.update-status', $ticket), ['status' => 'resolved'])
             ->assertForbidden();
     }
+
+    public function test_conversation_shows_the_opening_message_and_escapes_html()
+    {
+        $admin = User::factory()->create();
+        $admin->profile()->update(['role' => 'admin']);
+        $ticket = Support::create([
+            'user_id' => $admin->id,
+            'subject' => 'Conversa',
+            'message' => 'Abertura <b>negrito</b>',
+            'status' => 'open',
+            'priority' => 'low',
+        ]);
+        $ticket->replies()->create(['user_id' => $admin->id, 'message' => 'Resposta <script>alert(1)</script>']);
+
+        $this->actingAs($admin)
+            ->get(route('support.show', $ticket))
+            ->assertOk()
+            ->assertSee('Abertura &lt;b&gt;negrito&lt;/b&gt;', false)
+            ->assertDontSee('<script>alert(1)</script>', false)
+            ->assertSee('Resposta &lt;script&gt;', false);
+    }
 }

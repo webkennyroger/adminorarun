@@ -90,4 +90,51 @@ class SupportListTest extends TestCase
             ->set('sortAsc', false)
             ->assertSeeInOrder(['B Ticket', 'A Ticket']);
     }
+
+    public function test_select_all_matching_and_clear_selection()
+    {
+        $user = User::factory()->create();
+        foreach (['Primeiro', 'Segundo', 'Terceiro'] as $subject) {
+            Support::create(['user_id' => $user->id, 'subject' => $subject, 'message' => 'msg', 'priority' => 'low', 'status' => 'open']);
+        }
+
+        Livewire::actingAs($user)
+            ->test(SupportList::class)
+            ->call('selectAllMatching')
+            ->assertSet('selectAll', true)
+            ->assertCount('selected', 3)
+            ->call('clearSelection')
+            ->assertSet('selectAll', false)
+            ->assertSet('selected', []);
+    }
+
+    public function test_delete_selected_removes_only_own_tickets()
+    {
+        $user = User::factory()->create();
+        $other = User::factory()->create();
+        $mine = Support::create(['user_id' => $user->id, 'subject' => 'Meu', 'message' => 'msg', 'priority' => 'low', 'status' => 'open']);
+        $theirs = Support::create(['user_id' => $other->id, 'subject' => 'Alheio', 'message' => 'msg', 'priority' => 'low', 'status' => 'open']);
+
+        Livewire::actingAs($user)
+            ->test(SupportList::class)
+            ->set('selected', [(string) $mine->id, (string) $theirs->id])
+            ->call('deleteSelected')
+            ->assertSet('selected', []);
+
+        $this->assertDatabaseMissing('supports', ['id' => $mine->id]);
+        $this->assertDatabaseHas('supports', ['id' => $theirs->id]);
+    }
+
+    public function test_confirm_delete_then_delete_removes_the_ticket()
+    {
+        $user = User::factory()->create();
+        $ticket = Support::create(['user_id' => $user->id, 'subject' => 'Apagar', 'message' => 'msg', 'priority' => 'low', 'status' => 'open']);
+
+        Livewire::actingAs($user)
+            ->test(SupportList::class)
+            ->call('confirmDelete', $ticket->id)
+            ->call('delete');
+
+        $this->assertDatabaseMissing('supports', ['id' => $ticket->id]);
+    }
 }

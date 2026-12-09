@@ -1,220 +1,163 @@
+{{-- A agenda é montada por resources/js/components/calendar-init.js, que usa os ids e as classes abaixo (campos, botões e modais). --}}
 <div wire:ignore>
-    <div class="flex flex-wrap items-center justify-between gap-3 mb-6">
-        <x-common.page-breadcrumb pageTitle="Calendário" />
-        <x-ui.button variant="primary" class="btn-create-main">
-            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"></path>
-            </svg>
-            Novo Evento
-        </x-ui.button>
-    </div>
+    <x-admin.page-header title="Calendário"
+        :breadcrumbs="[['label' => 'Painel', 'href' => route('dashboard')], ['label' => 'Calendário']]">
+        <x-slot:actions>
+            <x-ui.button icon="plus" class="btn-create-main">Novo evento</x-ui.button>
+        </x-slot:actions>
+    </x-admin.page-header>
 
     <x-ui.card :padding="false">
-        <div id="calendar" class="p-4 min-h-[600px]"></div>
+        <div id="calendar" class="min-h-[600px] pb-2"></div>
     </x-ui.card>
 
-    <!-- Modal de Criar/Editar Evento -->
-    <div id="eventModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/50"
-        style="display: none;">
-        <div class="bg-white dark:bg-zinc-900 rounded-lg shadow-xl w-full max-w-md mx-4 max-h-[90vh] overflow-y-auto">
-            <div class="p-6">
-                <div class="flex justify-between items-center mb-4">
-                    <h3 id="eventModalLabel" class="text-lg font-semibold text-zinc-900 dark:text-white">Adicionar
-                        Evento</h3>
-                    <button type="button"
-                        class="modal-close-btn text-zinc-400 hover:text-zinc-600 dark:hover:text-zinc-200">
-                        <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                                d="M6 18L18 6M6 6l12 12"></path>
-                        </svg>
-                    </button>
+    {{-- Modal de criar/editar evento --}}
+    <div id="eventModal" class="fixed inset-0 z-[60] items-center justify-center overflow-y-auto p-4"
+        style="display: none; background-color: var(--bg-overlay);" role="dialog" aria-modal="true" aria-labelledby="eventModalLabel">
+        <div class="chamfer-alt relative flex max-h-[90vh] w-full max-w-lg flex-col"
+            style="--c: 12px; --chamfer-bg: var(--bg-panel); --chamfer-border: var(--border-strong); filter: drop-shadow(0 18px 24px rgba(21, 22, 26, 0.22));">
+            <div class="flex shrink-0 items-center justify-between gap-4 px-6 py-4 hairline">
+                <div class="flex min-w-0 items-center gap-3">
+                    <span class="chamfer-sm flex size-9 shrink-0 items-center justify-center text-(--accent-blue)" style="--chamfer-bg: var(--accent-blue-soft); --chamfer-border: color-mix(in srgb, var(--accent-blue) 40%, transparent);">
+                        <x-ui.icon name="calendar-days" class="size-[18px]" />
+                    </span>
+                    <div class="min-w-0">
+                        <h2 id="eventModalLabel" class="font-display truncate text-lg uppercase leading-tight">Adicionar Evento</h2>
+                        <p class="label-caps mt-0.5 truncate !text-[10px] text-(--text-muted)">Agenda</p>
+                    </div>
                 </div>
+                <button type="button" class="modal-close-btn shrink-0 p-1.5 text-(--text-secondary) transition-colors hover:text-(--text-primary)" aria-label="Fechar">
+                    <x-ui.icon name="x-mark" class="size-5" />
+                </button>
+            </div>
 
-                <div class="space-y-4">
-                    <!-- Título do Evento -->
-                    <div>
-                        <label for="event-title"
-                            class="block text-sm font-medium text-zinc-700 dark:text-zinc-300 mb-2">
-                            Título do Evento <span class="text-red-500">*</span>
-                        </label>
-                        <input type="text" id="event-title"
-                            class="w-full px-3 py-2 border border-zinc-300 dark:border-zinc-700 rounded-lg dark:bg-zinc-800 dark:text-white"
-                            placeholder="Digite o título do evento">
+            <div class="min-h-0 flex-1 space-y-6 overflow-y-auto px-6 py-5">
+                <x-admin.form-section title="Evento">
+                    <div class="space-y-4">
+                        <x-ui.input id="event-title" label="Título do evento *" type="text" placeholder="Digite o título do evento" />
+                        <x-ui.textarea id="event-description" label="Descrição" rows="3" placeholder="Descrição do evento" />
                     </div>
+                </x-admin.form-section>
 
-                    <!-- Descrição -->
-                    <div>
-                        <label for="event-description"
-                            class="block text-sm font-medium text-zinc-700 dark:text-zinc-300 mb-2">
-                            Descrição
-                        </label>
-                        <textarea id="event-description"
-                            class="w-full h-32 px-3 py-2 border border-zinc-300 dark:border-zinc-700 rounded-lg dark:bg-zinc-800 dark:text-white resize-none"
-                            placeholder="Descrição do evento"></textarea>
-                    </div>
-
-                    <!-- Data de Início -->
-                    <div>
+                <x-admin.form-section title="Data e hora">
+                    <div class="grid grid-cols-2 gap-4">
                         <x-form.date-picker label="Data *" name="event-start-date" id="event-start-date"
                             placeholder="Selecione a data" />
-                    </div>
-
-                    <!-- Hora -->
-                    <div>
                         <x-form.date-picker label="Hora" name="event-time" id="event-time" mode="time" dateFormat="H:i"
                             placeholder="Selecione a hora" />
                     </div>
+                </x-admin.form-section>
 
-                    <!-- Tipo de Evento (Cor) -->
-                    <div>
-                        <label class="block text-sm font-medium text-zinc-700 dark:text-zinc-300 mb-2">
-                            Tipo de Evento
-                        </label>
-                        <div class="flex gap-4 flex-wrap">
-                            <label class="flex items-center">
-                                <input type="radio" name="event-level" value="Danger" class="mr-2">
-                                <span class="text-sm text-red-600">Urgente</span>
-                            </label>
-                            <label class="flex items-center">
-                                <input type="radio" name="event-level" value="Success" class="mr-2">
-                                <span class="text-sm text-green-600">Sucesso</span>
-                            </label>
-                            <label class="flex items-center">
-                                <input type="radio" name="event-level" value="Primary" class="mr-2" checked>
-                                <span class="text-sm text-blue-600">Normal</span>
-                            </label>
-                            <label class="flex items-center">
-                                <input type="radio" name="event-level" value="Warning" class="mr-2">
-                                <span class="text-sm text-yellow-600">Aviso</span>
-                            </label>
+                <x-admin.form-section title="Aparência">
+                    <div class="space-y-4">
+                        <fieldset>
+                            <legend class="label-caps mb-2 block text-(--text-secondary)">Tipo de evento</legend>
+                            <div class="flex flex-wrap gap-x-5 gap-y-2 text-[13px] font-medium">
+                                <label class="flex cursor-pointer items-center gap-2 text-(--c-danger-ink)">
+                                    <input type="radio" name="event-level" value="Danger" class="event-radio size-4">Urgente
+                                </label>
+                                <label class="flex cursor-pointer items-center gap-2 text-(--c-success-ink)">
+                                    <input type="radio" name="event-level" value="Success" class="event-radio size-4">Sucesso
+                                </label>
+                                <label class="flex cursor-pointer items-center gap-2 text-(--accent-blue)">
+                                    <input type="radio" name="event-level" value="Primary" class="event-radio size-4" checked>Normal
+                                </label>
+                                <label class="flex cursor-pointer items-center gap-2 text-(--c-warning-ink)">
+                                    <input type="radio" name="event-level" value="Warning" class="event-radio size-4">Aviso
+                                </label>
+                            </div>
+                        </fieldset>
+
+                        <div class="space-y-1.5">
+                            <label for="event-photo" class="label-caps block text-(--text-secondary)">Foto do evento</label>
+                            <input type="file" id="event-photo" accept="image/*"
+                                class="field-control cursor-pointer !p-0 text-xs text-(--text-secondary) file:mr-3 file:cursor-pointer file:border-0 file:border-r file:border-(--border-color) file:bg-(--bg-elevated) file:px-3 file:py-2.5 file:text-xs file:font-semibold file:text-(--text-primary)">
                         </div>
                     </div>
+                </x-admin.form-section>
+            </div>
 
-                    <!-- Foto do Evento -->
-                    <div>
-                        <label for="event-photo"
-                            class="block text-sm font-medium text-zinc-700 dark:text-zinc-300 mb-2">
-                            Foto do Evento
-                        </label>
-                        <input type="file" id="event-photo" accept="image/*"
-                            class="w-full text-sm text-zinc-600 dark:text-zinc-400">
-                    </div>
-                </div>
-
-                <!-- Ações do Modal -->
-                <div class="flex justify-end gap-3 mt-6">
-                    <button type="button"
-                        class="modal-close-btn px-4 py-2 bg-zinc-200 text-zinc-800 rounded-lg hover:bg-zinc-300 dark:bg-zinc-700 dark:text-zinc-200">
-                        Cancelar
-                    </button>
-                    <button type="button"
-                        class="btn-add-event px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700">
-                        Adicionar Evento
-                    </button>
-                    <button type="button"
-                        class="btn-update-event px-4 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700"
-                        style="display: none;">
-                        Atualizar Evento
-                    </button>
-                    <button type="button"
-                        class="btn-delete-event px-4 py-2 bg-red-600 text-white rounded-lg hover:bg-red-700 flex items-center gap-2"
-                        style="display: none;">
-                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                                d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16">
-                            </path>
-                        </svg>
-                        Excluir
-                    </button>
-                </div>
+            <div class="flex shrink-0 flex-wrap items-center justify-end gap-3 px-6 py-4 hairline-t">
+                <x-ui.button type="button" variant="ghost" class="modal-close-btn">Cancelar</x-ui.button>
+                <x-ui.button type="button" variant="danger" icon="trash" class="btn-delete-event" style="display: none;">Excluir</x-ui.button>
+                <x-ui.button type="button" icon="check" class="btn-add-event">Adicionar evento</x-ui.button>
+                <x-ui.button type="button" icon="check" class="btn-update-event" style="display: none;">Atualizar evento</x-ui.button>
             </div>
         </div>
     </div>
 
-    <!-- Modal de Visualização de Evento -->
-    <div id="viewEventModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/50"
-        style="display: none;">
-        <div class="bg-white dark:bg-zinc-900 rounded-lg shadow-xl w-full max-w-md mx-4 max-h-[90vh] overflow-y-auto">
-            <div class="p-6">
-                <div class="flex justify-between items-center mb-4">
-                    <h3 class="text-lg font-semibold text-zinc-900 dark:text-white">Detalhes do Evento</h3>
-                    <button type="button"
-                        class="view-modal-close-btn text-zinc-400 hover:text-zinc-600 dark:hover:text-zinc-200">
-                        <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                                d="M6 18L18 6M6 6l12 12"></path>
-                        </svg>
-                    </button>
+    {{-- Modal de visualização de evento --}}
+    <div id="viewEventModal" class="fixed inset-0 z-[60] items-center justify-center overflow-y-auto p-4"
+        style="display: none; background-color: var(--bg-overlay);" role="dialog" aria-modal="true" aria-label="Detalhes do evento">
+        <div class="chamfer-alt relative flex max-h-[90vh] w-full max-w-md flex-col"
+            style="--c: 12px; --chamfer-bg: var(--bg-panel); --chamfer-border: var(--border-strong); filter: drop-shadow(0 18px 24px rgba(21, 22, 26, 0.22));">
+            <div class="flex shrink-0 items-center justify-between gap-4 px-6 py-4 hairline">
+                <div class="flex min-w-0 items-center gap-3">
+                    <span class="chamfer-sm flex size-9 shrink-0 items-center justify-center text-(--accent-blue)" style="--chamfer-bg: var(--accent-blue-soft); --chamfer-border: color-mix(in srgb, var(--accent-blue) 40%, transparent);">
+                        <x-ui.icon name="calendar-days" class="size-[18px]" />
+                    </span>
+                    <div class="min-w-0">
+                        <h2 class="font-display truncate text-lg uppercase leading-tight">Detalhes do evento</h2>
+                        <p class="label-caps mt-0.5 truncate !text-[10px] text-(--text-muted)">Agenda</p>
+                    </div>
                 </div>
+                <button type="button" class="view-modal-close-btn shrink-0 p-1.5 text-(--text-secondary) transition-colors hover:text-(--text-primary)" aria-label="Fechar">
+                    <x-ui.icon name="x-mark" class="size-5" />
+                </button>
+            </div>
 
-                <div class="space-y-4">
+            <div class="min-h-0 flex-1 space-y-4 overflow-y-auto px-6 py-5">
+                <h3 id="view-event-title" class="text-base font-semibold text-(--text-primary) [overflow-wrap:anywhere]"></h3>
+
+                <dl class="grid grid-cols-2 gap-4">
                     <div>
-                        <h4 id="view-event-title" class="text-xl font-bold text-zinc-900 dark:text-white"></h4>
+                        <dt class="label-caps mb-1 text-(--text-muted)">Data</dt>
+                        <dd id="view-event-date" class="num text-[13px] text-(--text-primary)"></dd>
                     </div>
-
-                    <div id="view-event-description-container" class="hidden">
-                        <label class="block text-sm font-medium text-zinc-700 dark:text-zinc-300 mb-1">Descrição</label>
-                        <p id="view-event-description" class="text-zinc-600 dark:text-zinc-400"></p>
+                    <div id="view-event-time-container" class="hidden">
+                        <dt class="label-caps mb-1 text-(--text-muted)">Hora</dt>
+                        <dd id="view-event-time" class="num text-[13px] text-(--text-primary)"></dd>
                     </div>
-
                     <div>
-                        <label class="block text-sm font-medium text-zinc-700 dark:text-zinc-300 mb-1">Data</label>
-                        <p id="view-event-date" class="text-zinc-600 dark:text-zinc-400"></p>
+                        <dt class="label-caps mb-1 text-(--text-muted)">Tipo</dt>
+                        <dd id="view-event-type" class="text-[13px] text-(--text-primary)"></dd>
                     </div>
+                </dl>
+
+                <div id="view-event-description-container" class="hidden">
+                    <p class="label-caps mb-1 text-(--text-muted)">Descrição</p>
+                    <p id="view-event-description" class="text-[13px] text-(--text-secondary) [overflow-wrap:anywhere]"></p>
                 </div>
 
-                <!-- Ações do Modal de Visualização -->
-                <div class="flex justify-end gap-3 mt-6">
-                    <button type="button"
-                        class="view-modal-close-btn px-4 py-2 bg-zinc-200 text-zinc-800 rounded-lg hover:bg-zinc-300 dark:bg-zinc-700 dark:text-zinc-200">
-                        Fechar
-                    </button>
-                    <button type="button"
-                        class="btn-edit-from-view px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 flex items-center gap-2">
-                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                                d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z">
-                            </path>
-                        </svg>
-                        Editar
-                    </button>
-                    <button type="button"
-                        class="btn-delete-event-view px-4 py-2 bg-red-600 text-white rounded-lg hover:bg-red-700 flex items-center gap-2">
-                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                                d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16">
-                            </path>
-                        </svg>
-                        Excluir
-                    </button>
+                <div id="view-event-photo-container" class="hidden">
+                    <p class="label-caps mb-1 text-(--text-muted)">Foto</p>
+                    <img id="view-event-photo" src="" alt="Foto do evento" class="max-h-48 w-full border border-(--border-color) object-cover">
                 </div>
+            </div>
+
+            <div class="flex shrink-0 flex-wrap items-center justify-end gap-3 px-6 py-4 hairline-t">
+                <x-ui.button type="button" variant="ghost" class="view-modal-close-btn">Fechar</x-ui.button>
+                <x-ui.button type="button" variant="secondary" icon="pencil-square" class="btn-edit-from-view">Editar</x-ui.button>
+                <x-ui.button type="button" variant="danger" icon="trash" class="btn-delete-event-view">Excluir</x-ui.button>
             </div>
         </div>
     </div>
 
-    <!-- Modal de Confirmação de Exclusão -->
-    <div id="confirmDeleteModal" class="fixed inset-0 z-60 hidden items-center justify-center bg-black/50"
-        style="display: none;">
-        <div class="bg-white dark:bg-zinc-900 rounded-lg shadow-xl w-full max-w-sm mx-4">
-            <div class="p-6">
-                <h3 class="text-lg font-semibold text-zinc-900 dark:text-white mb-2">Confirmar Exclusão</h3>
-                <p class="text-sm text-zinc-600 dark:text-zinc-400 mb-6">
-                    Tem certeza que deseja excluir este evento? Esta ação não pode ser desfeita.
-                </p>
-                <div class="flex justify-end gap-3">
-                    <button type="button"
-                        class="cancel-delete-btn px-4 py-2 bg-zinc-200 text-zinc-800 rounded-lg hover:bg-zinc-300 dark:bg-zinc-700 dark:text-zinc-200">
-                        Cancelar
-                    </button>
-                    <button type="button"
-                        class="confirm-delete-btn px-4 py-2 bg-red-600 text-white rounded-lg hover:bg-red-700">
-                        Sim, Excluir
-                    </button>
-                </div>
+    {{-- Confirmação de exclusão (mesmo visual do modal de confirmação global) --}}
+    <div id="confirmDeleteModal" class="fixed inset-0 z-[65] items-center justify-center p-4"
+        style="display: none; background-color: var(--bg-overlay);" role="alertdialog" aria-modal="true" aria-label="Confirmação">
+        <div class="chamfer-alt relative w-full max-w-sm p-6"
+            style="--c: 12px; --chamfer-bg: var(--bg-panel); --chamfer-border: var(--border-strong); filter: drop-shadow(0 18px 24px rgba(21, 22, 26, 0.22));">
+            <div class="flex items-start gap-3">
+                <span class="chamfer-sm flex size-9 shrink-0 items-center justify-center text-(--c-danger-ink)" style="--chamfer-bg: var(--c-danger-soft); --chamfer-border: color-mix(in srgb, var(--c-danger) 45%, transparent);">
+                    <x-ui.icon name="exclamation-triangle" class="size-[18px]" />
+                </span>
+                <p class="pt-1.5 text-[13px] leading-relaxed text-(--text-primary)">Excluir este evento? Esta ação não pode ser desfeita.</p>
+            </div>
+            <div class="mt-6 flex items-center justify-end gap-3">
+                <x-ui.button type="button" variant="ghost" size="sm" class="cancel-delete-btn">Cancelar</x-ui.button>
+                <x-ui.button type="button" variant="danger" size="sm" class="confirm-delete-btn">Excluir</x-ui.button>
             </div>
         </div>
     </div>
-</div>
-
-
 </div>

@@ -71,14 +71,14 @@
     }" class="w-full" {{ $attributes->whereDoesntStartWith(['wire:model', 'class', 'id']) }}>
 
     @if($label)
-        <label class="mb-1.5 block text-sm font-medium text-zinc-700 dark:text-zinc-400">
+        <label class="label-caps mb-1.5 block text-(--text-secondary)">
             {{ $label }}
         </label>
     @endif
 
     <div
-        class="relative bg-white dark:bg-zinc-900 rounded-lg border border-zinc-300 dark:border-zinc-700 overflow-hidden">
-        <div x-ref="editor" class="{{ $height }} text-zinc-800 dark:text-zinc-200" style="font-family: inherit;"></div>
+        class="relative overflow-hidden border border-(--border-input) bg-(--bg-input)">
+        <div x-ref="editor" class="{{ $height }} text-(--text-primary)" style="font-family: inherit;"></div>
     </div>
 
     @if($name)
@@ -87,55 +87,50 @@
 
     <style>
         .ql-toolbar.ql-snow {
-            border-top-left-radius: 0.5rem;
-            border-top-right-radius: 0.5rem;
-            border-color: #e4e4e7;
-        }
-
-        .dark .ql-toolbar.ql-snow {
-            background-color: #18181b;
-            border-color: #3f3f46;
+            border-width: 0 0 1px 0;
+            border-color: var(--border-color);
+            background-color: var(--bg-elevated);
+            font-family: inherit;
         }
 
         .ql-container.ql-snow {
-            border-bottom-left-radius: 0.5rem;
-            border-bottom-right-radius: 0.5rem;
-            border-color: #e4e4e7;
+            border: 0;
             background-color: transparent;
+            font-family: inherit;
+            font-size: 0.8125rem;
+            color: var(--text-primary);
         }
 
-        .dark .ql-container.ql-snow {
-            border-color: #3f3f46;
-            background-color: #18181b;
-            color: #e4e4e7;
+        .ql-snow .ql-stroke {
+            stroke: var(--text-secondary);
         }
 
-        .dark .ql-stroke {
-            stroke: #a1a1aa !important;
+        .ql-snow .ql-fill {
+            fill: var(--text-secondary);
         }
 
-        .dark .ql-fill {
-            fill: #a1a1aa !important;
+        .ql-snow .ql-picker {
+            color: var(--text-secondary);
         }
 
-        .dark .ql-picker {
-            color: #a1a1aa !important;
+        .ql-snow .ql-picker-options {
+            background-color: var(--bg-panel);
+            border-color: var(--border-strong);
         }
 
-        .dark .ql-picker-options {
-            background-color: #18181b !important;
-            border-color: #3f3f46 !important;
+        .ql-snow.ql-toolbar button:hover .ql-stroke,
+        .ql-snow.ql-toolbar button.ql-active .ql-stroke {
+            stroke: var(--accent-blue);
         }
 
-        /* Placeholder Color: text-gray-400 */
+        .ql-snow.ql-toolbar button:hover .ql-fill,
+        .ql-snow.ql-toolbar button.ql-active .ql-fill {
+            fill: var(--accent-blue);
+        }
+
         .ql-editor.ql-blank::before {
-            color: #9ca3af !important;
-            font-style: normal !important;
-        }
-
-        /* Dark Mode Placeholder: text-white/30 */
-        .dark .ql-editor.ql-blank::before {
-            color: rgba(255, 255, 255, 0.3) !important;
+            color: var(--text-muted);
+            font-style: normal;
         }
     </style>
 </div>

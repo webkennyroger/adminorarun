@@ -46,6 +46,18 @@ class SupportList extends Component
         $this->selectAll = count($this->selected) === $totalTickets && $totalTickets > 0;
     }
 
+    public function selectAllMatching()
+    {
+        $this->selected = $this->getTicketsQuery()->pluck('id')->map(fn ($id) => (string) $id)->toArray();
+        $this->selectAll = true;
+    }
+
+    public function clearSelection()
+    {
+        $this->selected = [];
+        $this->selectAll = false;
+    }
+
     public function setFilter($status)
     {
         $this->status = $status;

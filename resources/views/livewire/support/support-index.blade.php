@@ -1,13 +1,10 @@
-<div>
-    <x-common.page-breadcrumb pageTitle="Suporte e Ajuda" />
+<div class="space-y-5">
+    <x-admin.page-header title="Suporte e Ajuda"
+        :breadcrumbs="[['label' => 'Painel', 'href' => route('dashboard')], ['label' => 'Suporte']]" />
 
     <div class="grid grid-cols-1 gap-6 xl:grid-cols-2">
-        <!-- Create Ticket Form -->
+        {{-- Novo ticket --}}
         <x-ui.card>
-            <h3 class="mb-6 text-lg font-medium" style="color: var(--text-primary);">
-                Abrir Novo Ticket
-            </h3>
-
             <form action="{{ route('support.store') }}" method="POST" class="space-y-6">
                 @csrf
 
@@ -17,89 +14,69 @@
                     </x-ui.alert>
                 @endif
 
-                <x-ui.field label="Assunto" :error="$errors->first('subject')">
-                    <x-ui.input type="text" name="subject" value="{{ old('subject') }}"
-                        placeholder="Ex: Problema com acesso ao sistema" required />
-                </x-ui.field>
+                <x-admin.form-section title="Abrir Novo Ticket">
+                    <div class="space-y-4">
+                        <x-ui.input label="Assunto" type="text" name="subject" value="{{ old('subject') }}"
+                            placeholder="Ex: Problema com acesso ao sistema" :error="$errors->first('subject')" required />
 
-                <x-ui.field label="Prioridade" :error="$errors->first('priority')">
-                    <x-ui.select name="priority" :placeholder="false">
-                        <option value="low" @selected(old('priority', 'low') === 'low')>Baixa</option>
-                        <option value="medium" @selected(old('priority', 'low') === 'medium')>Média</option>
-                        <option value="high" @selected(old('priority', 'low') === 'high')>Alta</option>
-                    </x-ui.select>
-                </x-ui.field>
+                        <x-ui.select label="Prioridade" name="priority" :placeholder="false" :error="$errors->first('priority')">
+                            <option value="low" @selected(old('priority', 'low') === 'low')>Baixa</option>
+                            <option value="medium" @selected(old('priority', 'low') === 'medium')>Média</option>
+                            <option value="high" @selected(old('priority', 'low') === 'high')>Alta</option>
+                        </x-ui.select>
 
-                <x-ui.field label="Mensagem" :error="$errors->first('message')">
-                    <x-ui.textarea name="message" rows="5"
-                        placeholder="Descreva seu problema detalhadamente...">{{ old('message') }}</x-ui.textarea>
-                </x-ui.field>
+                        <x-ui.textarea label="Mensagem" name="message" rows="5"
+                            placeholder="Descreva o problema com detalhes…" :error="$errors->first('message')">{{ old('message') }}</x-ui.textarea>
+                    </div>
+                </x-admin.form-section>
 
-                <div class="pt-2">
-                    <x-ui.button type="submit" class="w-full !justify-center">
-                        Enviar Solicitação
-                    </x-ui.button>
+                <div class="flex justify-end">
+                    <x-ui.button type="submit" icon="paper-airplane">Enviar solicitação</x-ui.button>
                 </div>
             </form>
         </x-ui.card>
 
-        <!-- My Tickets List -->
-        <x-ui.card :padding="false">
-            <x-slot:header>
-                <h3 class="text-lg font-medium" style="color: var(--text-primary);">
-                    Meus Tickets
-                </h3>
-            </x-slot:header>
-
-            <div class="p-6">
-                @if($tickets->isEmpty())
-                    <x-ui.empty-state title="Nenhum ticket encontrado"
-                        description="Você ainda não criou nenhuma solicitação de suporte." />
-                @else
-                    <div class="space-y-4 max-h-[500px] overflow-y-auto pr-2 custom-scrollbar">
-                        @foreach($tickets as $ticket)
-                            @php
-                                $statusVariant = match ($ticket->status) {
-                                    'resolved', 'solved' => 'success',
-                                    'closed' => 'danger',
-                                    'pending' => 'warning',
-                                    default => 'info',
-                                };
-                                $statusLabel = match ($ticket->status) {
-                                    'open' => 'Aberto',
-                                    'pending' => 'Pendente',
-                                    'resolved', 'solved' => 'Resolvido',
-                                    'closed' => 'Fechado',
-                                    default => ucfirst($ticket->status),
-                                };
-                            @endphp
+        {{-- Meus tickets --}}
+        <x-ui.card :padding="false" title="Meus Tickets">
+            @if($tickets->isEmpty())
+                <x-ui.empty-state title="Nenhum ticket" icon="lifebuoy" description="Você ainda não abriu solicitações." />
+            @else
+                <ul class="custom-scrollbar max-h-[34rem] divide-y divide-(--border-subtle) overflow-y-auto">
+                    @foreach($tickets as $ticket)
+                        @php
+                            $statusVariant = match ($ticket->status) {
+                                'resolved', 'solved' => 'success',
+                                'closed' => 'neutral',
+                                'pending' => 'warning',
+                                default => 'info',
+                            };
+                            $statusLabel = match ($ticket->status) {
+                                'open' => 'Aberto',
+                                'pending' => 'Pendente',
+                                'resolved', 'solved' => 'Resolvido',
+                                'closed' => 'Fechado',
+                                default => ucfirst($ticket->status),
+                            };
+                        @endphp
+                        <li>
                             <a href="{{ route('support.show', $ticket) }}" wire:navigate
-                                class="group block rounded-xl p-4 transition-colors hover:bg-[var(--bg-hover)]"
-                                style="border: 1px solid var(--border-color);">
-                                <div class="mb-2 flex items-center justify-between">
-                                    <span class="text-xs font-medium" style="color: var(--text-muted);">
-                                        {{ $ticket->ticket_id }}
-                                    </span>
-                                    <x-ui.badge :variant="$statusVariant" size="sm">
-                                        {{ $statusLabel }}
-                                    </x-ui.badge>
+                                class="block px-5 py-4 transition-colors hover:bg-(--bg-hover)">
+                                <div class="mb-1.5 flex items-center justify-between gap-3">
+                                    <span class="num text-xs font-semibold text-(--accent-blue)">{{ $ticket->ticket_id }}</span>
+                                    <x-ui.badge :variant="$statusVariant" dot>{{ $statusLabel }}</x-ui.badge>
                                 </div>
-                                <h4 class="mb-1 text-sm font-medium" style="color: var(--text-primary);">
-                                    {{ $ticket->subject }}
-                                </h4>
-                                <div class="flex items-center justify-between">
-                                    <p class="line-clamp-1 text-xs" style="color: var(--text-muted);">
+                                <h4 class="truncate text-sm font-semibold text-(--text-primary)">{{ $ticket->subject }}</h4>
+                                <div class="mt-1 flex items-center justify-between gap-3">
+                                    <p class="line-clamp-1 text-xs text-(--text-secondary)">
                                         {{ Str::limit(strip_tags($ticket->message), 60) }}
                                     </p>
-                                    <span class="text-xs" style="color: var(--text-muted);">
-                                        {{ $ticket->created_at->diffForHumans() }}
-                                    </span>
+                                    <span class="num shrink-0 text-xs text-(--text-muted)">{{ $ticket->created_at->diffForHumans() }}</span>
                                 </div>
                             </a>
-                        @endforeach
-                    </div>
-                @endif
-            </div>
+                        </li>
+                    @endforeach
+                </ul>
+            @endif
         </x-ui.card>
     </div>
 </div>
