@@ -1,54 +1,73 @@
-FROM php:8.4-fpm
+# Imagem de produção do painel Ora (Laravel + FrankenPHP).
+# O TLS é do Caddy compartilhado do ORAX; aqui o servidor escuta só HTTP na porta 80.
 
-# Install system dependencies
-RUN apt-get update && apt-get install -y \
-    git \
-    curl \
-    libpng-dev \
-    libonig-dev \
-    libxml2-dev \
-    zip \
-    unzip \
-    libpq-dev \
-    nginx \
-    nodejs \
-    npm
+# ---- Estágio 1: dependências PHP (sem dev) ----
+# --ignore-platform-reqs: aqui só se baixam os pacotes; as extensões são verificadas no estágio final.
+FROM composer:2 AS vendor
+WORKDIR /app
+COPY composer.json composer.lock ./
+RUN composer install --no-dev --no-scripts --no-autoloader --prefer-dist --ignore-platform-reqs
 
-# Clear cache
-RUN apt-get clean && rm -rf /var/lib/apt/lists/*
+# ---- Estágio 2: front-end (Vite/Tailwind) ----
+# O resources/css/app.css importa o CSS do Flux de vendor/, por isso o vendor entra aqui.
+FROM node:22-bookworm-slim AS assets
+WORKDIR /build
+COPY package.json package-lock.json ./
+RUN npm ci --no-audit --no-fund
+COPY vite.config.js ./
+COPY resources ./resources
+COPY --from=vendor /app/vendor ./vendor
+RUN npm run build
 
-# Install PHP extensions
-RUN docker-php-ext-install pdo_mysql pdo_pgsql mbstring exif pcntl bcmath gd
+# ---- Estágio 3: aplicação ----
+FROM dunglas/frankenphp:1-php8.4-bookworm AS app
 
-# Get latest Composer
-COPY --from=composer:latest /usr/bin/composer /usr/bin/composer
+# Usado pelo deploy.sh para limpar só as imagens deste painel.
+LABEL app.adminorarun=panel
 
-# Set working directory
-WORKDIR /var/www
+RUN install-php-extensions pdo_pgsql pdo_sqlite mbstring intl bcmath gd zip opcache \
+    && apt-get update \
+    && apt-get install -y --no-install-recommends curl \
+    && rm -rf /var/lib/apt/lists/*
 
-# Copy existing application directory contents
-COPY . /var/www
+COPY --from=composer:2 /usr/bin/composer /usr/bin/composer
 
-# Install PHP dependencies
-RUN composer install --no-dev --optimize-autoloader
+ENV APP_ENV=production \
+    APP_DEBUG=false \
+    LOG_CHANNEL=stderr \
+    COMPOSER_ALLOW_SUPERUSER=1 \
+    COMPOSER_NO_INTERACTION=1
 
-# Install Node dependencies and build assets
-RUN npm install && npm run build
+WORKDIR /app
 
-# Configure Nginx
-COPY docker/nginx.conf /etc/nginx/sites-available/default
-COPY docker/nginx.conf /etc/nginx/conf.d/default.conf
+COPY --from=vendor /app/vendor ./vendor
+COPY . .
+# Troca o build versionado no git pelo gerado a partir do código desta versão.
+COPY --from=assets /build/public/build ./public/build
 
-# Set permissions
-RUN chown -R www-data:www-data /var/www \
-    && chmod -R 755 /var/www/storage
+RUN composer dump-autoload --no-dev --optimize \
+    && php artisan package:discover --ansi \
+    && rm -f /usr/bin/composer
 
-# Copy entrypoint
+COPY docker/php.ini /usr/local/etc/php/conf.d/zz-orarun.ini
+COPY docker/Caddyfile /etc/caddy/Caddyfile
 COPY docker/entrypoint.sh /usr/local/bin/entrypoint.sh
-RUN chmod +x /usr/local/bin/entrypoint.sh
 
-# Expose port 8080
-EXPOSE 8080
+# Diretórios graváveis (storage e sqlite do painel viram volumes nomeados) e execução sem root.
+RUN chmod +x /usr/local/bin/entrypoint.sh \
+    && mkdir -p storage/app/public storage/framework/cache/data storage/framework/sessions \
+        storage/framework/views storage/logs bootstrap/cache database/sqlite \
+        /data/caddy /config/caddy \
+    && setcap CAP_NET_BIND_SERVICE=+eip /usr/local/bin/frankenphp \
+    && chown -R www-data:www-data storage bootstrap/cache database/sqlite /data /config
 
-# Start command
+ENV DB_DATABASE=/app/database/sqlite/database.sqlite
+
+USER www-data
+EXPOSE 80
+
+HEALTHCHECK --interval=30s --timeout=5s --start-period=60s --retries=3 \
+    CMD curl -fsS http://127.0.0.1/up > /dev/null || exit 1
+
 ENTRYPOINT ["/usr/local/bin/entrypoint.sh"]
+CMD ["frankenphp", "run", "--config", "/etc/caddy/Caddyfile", "--adapter", "caddyfile"]

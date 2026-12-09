@@ -1,0 +1,12 @@
+{
+	# O HTTPS é do Caddy compartilhado do ORAX; aqui só HTTP, sem API de administração.
+	admin off
+	auto_https off
+	frankenphp
+}
+
+:80 {
+	root * /app/public
+	encode zstd gzip
+	php_server
+}
