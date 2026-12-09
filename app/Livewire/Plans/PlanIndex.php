@@ -2,157 +2,211 @@
 
 namespace App\Livewire\Plans;
 
-use App\Models\SubscriptionPlan;
+use App\Livewire\Concerns\ManagesCatalog;
+use App\Models\Supabase\TrainingPlan;
+use App\Support\AuditLogger;
+use Illuminate\Validation\Rule;
 use Livewire\Component;
+use Livewire\WithPagination;
 
+/**
+ * Planos de treino do catálogo (public.training_plans): o app só lê. Os treinos de cada plano
+ * (semana x dia) são editados em PlanShow. Não há coluna de publicação: todo plano gravado aparece no app.
+ */
 class PlanIndex extends Component
 {
-    public $showModal = false;
+    use ManagesCatalog, WithPagination;
 
-    public $isEditMode = false;
+    public string $search = '';
 
-    public $confirmingDeletion = false;
+    public int $perPage = 10;
 
-    public $planToDelete;
+    public bool $showModal = false;
 
-    // Form fields
-    public $planId;
+    public ?int $editingId = null;
 
-    public $name;
+    public string $title = '';
 
-    public $price;
+    public string $description = '';
 
-    public $stripe_plan_id;
+    public string $sport_type = '';
 
-    public $billing_period = 'monthly';
+    public $weeks = '';
 
-    public $features;
+    public string $level = 'beginner';
 
-    public $is_active = true;
+    public ?int $confirmingDeletionId = null;
 
-    protected $rules = [
-        'name' => 'required',
-        'stripe_plan_id' => 'required', // unique validation handled manually for updates
-        'price' => 'required|integer',
-        'billing_period' => 'required|in:monthly,yearly',
-        'features' => 'nullable|string',
-        'is_active' => 'boolean',
+    protected $queryString = ['search' => ['except' => '']];
+
+    protected function rules(): array
+    {
+        return [
+            'title' => ['required', 'string', 'max:255', Rule::unique('supabase.training_plans', 'title')->ignore($this->editingId)],
+            'description' => ['nullable', 'string', 'max:2000'],
+            'sport_type' => ['required', 'string', 'max:100'],
+            'weeks' => ['required', 'integer', 'between:1,52'],
+            'level' => ['required', Rule::in(array_keys(TrainingPlan::LEVELS))],
+        ];
+    }
+
+    protected $messages = [
+        'title.required' => 'O título é obrigatório.',
+        'title.max' => 'O título pode ter no máximo 255 caracteres.',
+        'title.unique' => 'Já existe um plano com este título.',
+        'description.max' => 'A descrição pode ter no máximo 2000 caracteres.',
+        'sport_type.required' => 'Informe a modalidade.',
+        'sport_type.max' => 'A modalidade pode ter no máximo 100 caracteres.',
+        'weeks.required' => 'Informe a duração em semanas.',
+        'weeks.integer' => 'A duração precisa ser um número inteiro de semanas.',
+        'weeks.between' => 'A duração precisa ficar entre 1 e 52 semanas.',
+        'level.required' => 'Selecione o nível.',
+        'level.in' => 'Selecione um nível válido.',
     ];
+
+    public function create(): void
+    {
+        $this->resetForm();
+        $this->showModal = true;
+    }
+
+    public function edit(int $id): void
+    {
+        $plan = TrainingPlan::find($id);
+        if (! $plan) {
+            $this->toast('error', 'Plano não encontrado.');
+
+            return;
+        }
+
+        $this->resetForm();
+        $this->editingId = $plan->id;
+        $this->title = $plan->title;
+        $this->description = $plan->description;
+        $this->sport_type = $plan->sport_type;
+        $this->weeks = $plan->weeks;
+        $this->level = $plan->level;
+        $this->showModal = true;
+    }
+
+    public function save(): void
+    {
+        $this->title = trim($this->title);
+        $this->description = trim($this->description);
+        $this->sport_type = trim($this->sport_type);
+        $validated = $this->validate();
+
+        $fields = [
+            'title' => $validated['title'],
+            'description' => $validated['description'] ?? '',
+            'sport_type' => $validated['sport_type'],
+            'weeks' => (int) $validated['weeks'],
+            'level' => $validated['level'],
+        ];
+
+        if ($this->editingId !== null) {
+            $plan = TrainingPlan::find($this->editingId);
+            if (! $plan) {
+                $this->closeModal();
+                $this->toast('error', 'Plano não encontrado.');
+
+                return;
+            }
+
+            // Encurtar o plano deixaria treinos fora da duração: o admin precisa removê-los antes.
+            $lastWeek = (int) $plan->workouts()->max('week_number');
+            if ($fields['weeks'] < $lastWeek) {
+                $this->addError('weeks', "Há treinos até a semana {$lastWeek}. Remova-os antes de reduzir a duração.");
+
+                return;
+            }
+
+            $plan->fill($fields);
+            $changes = $plan->getDirty();
+            $plan->save();
+
+            if ($changes !== []) {
+                AuditLogger::record('training_plan.update', 'training_plan', $plan->id, $changes);
+            }
+            $this->toast('success', 'Plano atualizado com sucesso!');
+        } else {
+            $plan = TrainingPlan::create($fields);
+
+            AuditLogger::record('training_plan.create', 'training_plan', $plan->id, $fields);
+            $this->toast('success', 'Plano criado com sucesso! Abra-o para montar os treinos.');
+        }
+
+        $this->closeModal();
+    }
+
+    public function closeModal(): void
+    {
+        $this->showModal = false;
+        $this->resetForm();
+    }
+
+    public function confirmDelete(int $id): void
+    {
+        $this->confirmingDeletionId = $id;
+    }
+
+    public function cancelDelete(): void
+    {
+        $this->confirmingDeletionId = null;
+    }
+
+    public function delete(): void
+    {
+        $plan = $this->confirmingDeletionId ? TrainingPlan::find($this->confirmingDeletionId) : null;
+        $this->confirmingDeletionId = null;
+
+        if (! $plan) {
+            $this->toast('error', 'Plano não encontrado.');
+
+            return;
+        }
+
+        // A exclusão apagaria em cascata o treino e o progresso de quem se inscreveu.
+        $enrolled = $plan->enrollments()->count();
+        if ($enrolled > 0) {
+            $this->toast('error', "Há {$enrolled} inscrito(s) neste plano: excluir apagaria o progresso deles.", 'Plano em uso');
+
+            return;
+        }
+
+        $workouts = $plan->workouts()->count();
+        $plan->delete();
+
+        AuditLogger::record('training_plan.delete', 'training_plan', $plan->id, ['title' => $plan->title, 'workouts' => $workouts]);
+        $this->toast('success', "O plano \"{$plan->title}\" foi excluído.", 'Plano excluído');
+    }
+
+    private function resetForm(): void
+    {
+        $this->resetErrorBag();
+        $this->reset(['editingId', 'title', 'description', 'sport_type', 'weeks']);
+        $this->level = 'beginner';
+    }
 
     public function render()
     {
-        $plans = SubscriptionPlan::all();
+        $plans = TrainingPlan::query()
+            ->withCount([
+                'workouts',
+                'enrollments',
+                'enrollments as active_enrollments_count' => fn ($q) => $q->where('status', 'active'),
+            ])
+            ->when(trim($this->search) !== '', function ($q) {
+                $pattern = $this->likePattern($this->search);
+                $q->where(fn ($q) => $q->where('title', 'ilike', $pattern)->orWhere('sport_type', 'ilike', $pattern));
+            })
+            ->orderBy('title')
+            ->paginate($this->perPage);
 
-        return view('livewire.plans.plan-index', compact('plans'));
-    }
-
-    public function create()
-    {
-        $this->resetValidation();
-        $this->reset(['planId', 'name', 'price', 'stripe_plan_id', 'billing_period', 'features', 'is_active']);
-        $this->is_active = true;
-        $this->billing_period = 'monthly';
-        $this->isEditMode = false;
-        $this->showModal = true;
-    }
-
-    public function store()
-    {
-        $this->validate([
-            'name' => 'required',
-            'stripe_plan_id' => 'required|unique:subscription_plans,stripe_plan_id',
-            'price' => 'required|integer',
-            'billing_period' => 'required|in:monthly,yearly',
-            'features' => 'nullable|string',
+        return view('livewire.plans.plan-index', [
+            'plans' => $plans,
+            'confirmingPlan' => $this->confirmingDeletionId ? TrainingPlan::find($this->confirmingDeletionId) : null,
+            'levels' => TrainingPlan::LEVELS,
         ]);
-
-        $slug = \Str::slug($this->name.'-'.$this->billing_period);
-
-        SubscriptionPlan::create([
-            'name' => $this->name,
-            'slug' => $slug,
-            'stripe_plan_id' => $this->stripe_plan_id,
-            'price' => $this->price,
-            'billing_period' => $this->billing_period,
-            'features' => $this->features ? explode(',', $this->features) : [],
-            'is_active' => $this->is_active,
-        ]);
-
-        $this->showModal = false;
-        $this->dispatch('toast', [
-            'type' => 'success',
-            'message' => 'Plano criado com sucesso!',
-            'title' => 'Plano Criado',
-        ]);
-    }
-
-    public function edit($id)
-    {
-        $this->resetValidation();
-        $plan = SubscriptionPlan::findOrFail($id);
-        $this->planId = $plan->id;
-        $this->name = $plan->name;
-        $this->price = $plan->price;
-        $this->stripe_plan_id = $plan->stripe_plan_id;
-        $this->billing_period = $plan->billing_period;
-        $this->features = is_array($plan->features) ? implode(',', $plan->features) : $plan->features;
-        $this->is_active = (bool) $plan->is_active;
-
-        $this->isEditMode = true;
-        $this->showModal = true;
-    }
-
-    public function update()
-    {
-        $this->validate([
-            'name' => 'required',
-            'stripe_plan_id' => 'required|unique:subscription_plans,stripe_plan_id,'.$this->planId,
-            'price' => 'required|integer',
-            'billing_period' => 'required|in:monthly,yearly',
-            'features' => 'nullable|string',
-        ]);
-
-        $plan = SubscriptionPlan::findOrFail($this->planId);
-
-        $plan->update([
-            'name' => $this->name,
-            'stripe_plan_id' => $this->stripe_plan_id,
-            'price' => $this->price,
-            'billing_period' => $this->billing_period,
-            'features' => $this->features ? explode(',', $this->features) : [],
-            'is_active' => $this->is_active,
-        ]);
-
-        $this->showModal = false;
-        $this->dispatch('toast', [
-            'type' => 'success',
-            'message' => 'Plano atualizado com sucesso!',
-            'title' => 'Plano Atualizado',
-        ]);
-    }
-
-    public function confirmDelete($id)
-    {
-        $this->planToDelete = SubscriptionPlan::findOrFail($id);
-        $this->confirmingDeletion = true;
-    }
-
-    public function delete()
-    {
-        if ($this->planToDelete) {
-            $this->planToDelete->delete();
-            $this->dispatch('toast', [
-                'type' => 'warning',
-                'message' => 'Plano removido com sucesso!',
-                'title' => 'Plano Excluído',
-            ]);
-        }
-        $this->confirmingDeletion = false;
-        $this->planToDelete = null;
-    }
-
-    public function closeModal()
-    {
-        $this->showModal = false;
     }
 }
