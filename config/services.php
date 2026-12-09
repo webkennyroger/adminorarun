@@ -42,4 +42,10 @@ return [
         'maps_key' => env('GOOGLE_MAPS_KEY'),
     ],
 
+    // Storage do app (imagens do catálogo): a chave de serviço fica só no servidor.
+    'supabase' => [
+        'url' => env('SUPABASE_URL'),
+        'service_role_key' => env('SUPABASE_SERVICE_ROLE_KEY'),
+    ],
+
 ];
