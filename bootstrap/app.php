@@ -14,6 +14,10 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware): void {
+        // Atrás do Caddy compartilhado (HTTPS): confia nos cabeçalhos X-Forwarded-*. Defina TRUSTED_PROXIES
+        // (ex.: '*' ou uma lista de IPs/CIDRs); sem a variável nenhum proxy é confiável.
+        $middleware->trustProxies(at: env('TRUSTED_PROXIES'));
+
         $middleware->alias([
             'check.admin.or.manager' => CheckAdminOrManager::class,
         ]);
