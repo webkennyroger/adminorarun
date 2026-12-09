@@ -3,6 +3,7 @@
     <x-ui.date-picker label="Início" wire:model="starts_on" :error="$errors->first('starts_on')" />
 
     label · placeholder · error · hint · wire:model (valor aaaa-mm-dd)
+    O calendário abre para baixo; se faltar espaço no contêiner rolável (ex.: campo no fim de um modal), abre para cima.
 --}}
 @props([
     'label' => null,
@@ -18,6 +19,17 @@
 <div
     x-data="{
         open: false,
+        up: false,
+        toggle() {
+            if (! this.open) {
+                const field = this.$refs.trigger.getBoundingClientRect();
+                const box = this.$el.closest('.overflow-y-auto')?.getBoundingClientRect();
+                const below = (box ? box.bottom : window.innerHeight) - field.bottom;
+                const above = field.top - (box ? box.top : 0);
+                this.up = below < 290 && above > below;
+            }
+            this.open = ! this.open;
+        },
         selected: @if ($modelName) $wire.entangle('{{ $modelName }}') @else null @endif,
         get display() {
             if (! this.selected) return '';
@@ -41,7 +53,8 @@
 
         <button
             type="button"
-            @click="open = !open"
+            x-ref="trigger"
+            @click="toggle()"
             :aria-expanded="open"
             {{ $attributes->whereDoesntStartWith('wire:model')->merge(['class' => 'field-control pl-10 text-left '.($error ? 'is-invalid' : '')]) }}
         >
@@ -53,8 +66,10 @@
             x-show="open"
             x-cloak
             x-transition.opacity.duration.150ms
-            class="absolute left-0 z-50 mt-1.5 origin-top-left"
+            class="absolute left-0 z-50"
+            :class="up ? 'bottom-full mb-1.5 origin-bottom-left' : 'mt-1.5 origin-top-left'"
             style="box-shadow: var(--overlay-shadow);"
+            @calendar-change="selected = $event.detail"
         >
             <x-ui.calendar x-model="selected" />
         </div>

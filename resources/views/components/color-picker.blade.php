@@ -1,27 +1,17 @@
+{{--
+    Amostra de cor de categoria (quadrado). Fica dentro de um <label> com um <input type="radio" class="peer sr-only">
+    antes dela: a escolhida ganha contorno azul e o foco por teclado também aparece.
+
+    <label class="relative cursor-pointer">
+        <input type="radio" wire:model.live="color" value="red" class="peer sr-only">
+        <x-color-picker :color="$color" colorCode="red" />
+    </label>
+
+    color: valor atual · colorCode: cor desta amostra (red, orange, amber, yellow, lime, green, emerald, teal, cyan, sky, blue, indigo, violet, purple, fuchsia, pink, rose; outro valor = zinc)
+--}}
 @props(['color', 'colorCode'])
 
 @php
-    $ringColorClass = match ($colorCode) {
-        'red' => 'ring-red-500',
-        'orange' => 'ring-orange-500',
-        'amber' => 'ring-amber-500',
-        'yellow' => 'ring-yellow-500',
-        'lime' => 'ring-lime-500',
-        'green' => 'ring-green-500',
-        'emerald' => 'ring-emerald-500',
-        'teal' => 'ring-teal-500',
-        'cyan' => 'ring-cyan-500',
-        'sky' => 'ring-sky-500',
-        'blue' => 'ring-blue-500',
-        'indigo' => 'ring-indigo-500',
-        'violet' => 'ring-violet-500',
-        'purple' => 'ring-purple-500',
-        'fuchsia' => 'ring-fuchsia-500',
-        'pink' => 'ring-pink-500',
-        'rose' => 'ring-rose-500',
-        default => 'ring-zinc-500',
-    };
-
     $bgColorClass = match ($colorCode) {
         'red' => 'bg-red-500',
         'orange' => 'bg-orange-500',
@@ -42,37 +32,18 @@
         'rose' => 'bg-rose-500',
         default => 'bg-zinc-500',
     };
-
-    $hoverRingColorClass = match ($colorCode) {
-        'red' => 'hover:ring-red-500',
-        'orange' => 'hover:ring-orange-500',
-        'amber' => 'hover:ring-amber-500',
-        'yellow' => 'hover:ring-yellow-500',
-        'lime' => 'hover:ring-lime-500',
-        'green' => 'hover:ring-green-500',
-        'emerald' => 'hover:ring-emerald-500',
-        'teal' => 'hover:ring-teal-500',
-        'cyan' => 'hover:ring-cyan-500',
-        'sky' => 'hover:ring-sky-500',
-        'blue' => 'hover:ring-blue-500',
-        'indigo' => 'hover:ring-indigo-500',
-        'violet' => 'hover:ring-violet-500',
-        'purple' => 'hover:ring-purple-500',
-        'fuchsia' => 'hover:ring-fuchsia-500',
-        'pink' => 'hover:ring-pink-500',
-        'rose' => 'hover:ring-rose-500',
-        default => 'hover:ring-zinc-500',
-    };
 @endphp
 
 <div
     @class([
-        'w-10 h-10 rounded-full transition-all duration-200',
+        'flex size-9 items-center justify-center border transition-[outline-color,transform] duration-150',
+        'outline-2 outline-offset-2 outline-transparent peer-focus-visible:outline-(--focus-ring)',
         $bgColorClass,
-        'ring-2 ring-offset-2 ring-offset-white dark:ring-offset-zinc-800 scale-110' => $color === $colorCode,
-        $ringColorClass => $color === $colorCode,
-        'hover:ring-2 hover:ring-offset-2 hover:ring-offset-white dark:hover:ring-offset-zinc-800 hover:scale-110' => $color !== $colorCode,
-        $hoverRingColorClass => $color !== $colorCode,
+        'border-(--text-primary) outline-(--accent-blue)' => $color === $colorCode,
+        'border-transparent hover:scale-110' => $color !== $colorCode,
     ])
 >
+    @if ($color === $colorCode)
+        <x-ui.icon name="check" class="size-4 text-white drop-shadow-[0_0_2px_rgba(0,0,0,0.6)]" />
+    @endif
 </div>

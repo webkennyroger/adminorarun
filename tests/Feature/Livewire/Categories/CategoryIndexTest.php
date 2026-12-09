@@ -138,4 +138,43 @@ class CategoryIndexTest extends TestCase
             ->get(route('categories.index'))
             ->assertForbidden();
     }
+
+    public function test_create_and_save_open_and_close_the_form_modal_in_the_browser()
+    {
+        $admin = $this->admin();
+
+        Livewire::actingAs($admin)
+            ->test(CategoryIndex::class)
+            ->call('create')
+            ->assertDispatched('open-modal', 'category-form')
+            ->set('name', 'Remo')
+            ->set('color', 'sky')
+            ->call('save')
+            ->assertDispatched('close-modal', 'category-form');
+    }
+
+    public function test_can_delete_category_by_id_from_the_confirm_dialog()
+    {
+        $admin = $this->admin();
+        $category = Category::factory()->create();
+
+        Livewire::actingAs($admin)
+            ->test(CategoryIndex::class)
+            ->call('delete', $category->id)
+            ->assertSet('confirmingDeletion', false);
+
+        $this->assertDatabaseMissing('categories', ['id' => $category->id]);
+    }
+
+    public function test_clear_selection_empties_the_selected_rows()
+    {
+        $admin = $this->admin();
+        $category = Category::factory()->create();
+
+        Livewire::actingAs($admin)
+            ->test(CategoryIndex::class)
+            ->set('selected', [$category->id])
+            ->call('clearSelection')
+            ->assertSet('selected', []);
+    }
 }

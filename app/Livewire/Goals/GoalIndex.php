@@ -44,6 +44,15 @@ class GoalIndex extends Component
         'end_date' => 'required|date|after_or_equal:start_date',
     ];
 
+    protected $validationAttributes = [
+        'title' => 'título',
+        'metric' => 'métrica',
+        'period' => 'período',
+        'target_value' => 'valor alvo',
+        'start_date' => 'data de início',
+        'end_date' => 'data de fim',
+    ];
+
     public $selected = [];
 
     public $selectAll = false;
@@ -76,6 +85,12 @@ class GoalIndex extends Component
                 ->toArray();
             $this->selectAll = true;
         }
+    }
+
+    public function clearSelection()
+    {
+        $this->selected = [];
+        $this->selectAll = false;
     }
 
     public function deleteSelected()
@@ -113,13 +128,16 @@ class GoalIndex extends Component
         $this->reset(['title', 'metric', 'period', 'target_value', 'start_date', 'end_date', 'goalId']);
         $this->start_date = now()->startOfMonth()->format('Y-m-d');
         $this->end_date = now()->endOfMonth()->format('Y-m-d');
+        $this->resetValidation();
         $this->showCreateModal = true;
+        $this->dispatch('open-modal', 'goal-form');
     }
 
     public function closeCreateModal()
     {
         $this->showCreateModal = false;
         $this->resetValidation();
+        $this->dispatch('close-modal', 'goal-form');
     }
 
     public function save()
@@ -136,6 +154,7 @@ class GoalIndex extends Component
         ]);
 
         $this->showCreateModal = false;
+        $this->dispatch('close-modal', 'goal-form');
         $this->dispatch('toast', [
             'type' => 'success',
             'message' => 'A meta "'.$this->title.'" foi criada e está disponível!',
@@ -152,13 +171,16 @@ class GoalIndex extends Component
         $this->target_value = $goal->target_value;
         $this->start_date = $goal->start_date->format('Y-m-d');
         $this->end_date = $goal->end_date->format('Y-m-d');
+        $this->resetValidation();
         $this->showEditModal = true;
+        $this->dispatch('open-modal', 'goal-form');
     }
 
     public function closeEditModal()
     {
         $this->showEditModal = false;
         $this->resetValidation();
+        $this->dispatch('close-modal', 'goal-form');
     }
 
     public function update()
@@ -176,6 +198,7 @@ class GoalIndex extends Component
         ]);
 
         $this->showEditModal = false;
+        $this->dispatch('close-modal', 'goal-form');
         $this->dispatch('toast', [
             'type' => 'info',
             'message' => 'As alterações na meta "'.$this->title.'" foram salvas!',
@@ -194,9 +217,9 @@ class GoalIndex extends Component
         $this->showDeleteModal = false;
     }
 
-    public function delete()
+    public function delete($id = null)
     {
-        $goal = Goal::findOrFail($this->goalId);
+        $goal = Goal::findOrFail($id ?? $this->goalId);
         $goalTitle = $goal->title;
         $goal->delete();
         $this->showDeleteModal = false;
@@ -219,7 +242,7 @@ class GoalIndex extends Component
 
     public function render()
     {
-        if ($this->perPage === -1) {
+        if ((int) $this->perPage === -1) {
             $goals = $this->getGoalsQuery()->get();
 
             $goals = new LengthAwarePaginator(

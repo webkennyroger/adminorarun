@@ -145,4 +145,44 @@ class GoalIndexTest extends TestCase
             ->get(route('goals.index'))
             ->assertForbidden();
     }
+
+    public function test_create_and_edit_open_the_form_modal_in_the_browser()
+    {
+        $admin = $this->admin();
+        $goal = Goal::factory()->create();
+
+        Livewire::actingAs($admin)
+            ->test(GoalIndex::class)
+            ->call('create')
+            ->assertDispatched('open-modal', 'goal-form')
+            ->call('edit', $goal->id)
+            ->assertDispatched('open-modal', 'goal-form')
+            ->call('update')
+            ->assertDispatched('close-modal', 'goal-form');
+    }
+
+    public function test_can_delete_goal_by_id_from_the_confirm_dialog()
+    {
+        $admin = $this->admin();
+        $goal = Goal::factory()->create();
+
+        Livewire::actingAs($admin)
+            ->test(GoalIndex::class)
+            ->call('delete', $goal->id)
+            ->assertSet('showDeleteModal', false);
+
+        $this->assertDatabaseMissing('goals', ['id' => $goal->id]);
+    }
+
+    public function test_clear_selection_empties_the_selected_rows()
+    {
+        $admin = $this->admin();
+        $goal = Goal::factory()->create();
+
+        Livewire::actingAs($admin)
+            ->test(GoalIndex::class)
+            ->set('selected', [$goal->id])
+            ->call('clearSelection')
+            ->assertSet('selected', []);
+    }
 }

@@ -125,4 +125,32 @@ class PlanIndexTest extends TestCase
             ->get(route('plans.index'))
             ->assertForbidden();
     }
+
+    public function test_create_and_store_open_and_close_the_form_modal_in_the_browser()
+    {
+        $admin = $this->admin();
+
+        Livewire::actingAs($admin)
+            ->test(PlanIndex::class)
+            ->call('create')
+            ->assertDispatched('open-modal', 'plan-form')
+            ->set('name', 'Plano Modal')
+            ->set('stripe_plan_id', 'price_modal')
+            ->set('price', 1000)
+            ->call('store')
+            ->assertDispatched('close-modal', 'plan-form');
+    }
+
+    public function test_can_delete_a_plan_by_id_from_the_confirm_dialog()
+    {
+        $admin = $this->admin();
+        $plan = $this->plan();
+
+        Livewire::actingAs($admin)
+            ->test(PlanIndex::class)
+            ->call('delete', $plan->id)
+            ->assertSet('confirmingDeletion', false);
+
+        $this->assertDatabaseMissing('subscription_plans', ['id' => $plan->id]);
+    }
 }

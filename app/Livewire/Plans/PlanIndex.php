@@ -39,6 +39,14 @@ class PlanIndex extends Component
         'is_active' => 'boolean',
     ];
 
+    protected $validationAttributes = [
+        'name' => 'nome',
+        'stripe_plan_id' => 'Stripe ID',
+        'price' => 'preço',
+        'billing_period' => 'período de cobrança',
+        'features' => 'funcionalidades',
+    ];
+
     public function render()
     {
         $plans = SubscriptionPlan::all();
@@ -54,6 +62,7 @@ class PlanIndex extends Component
         $this->billing_period = 'monthly';
         $this->isEditMode = false;
         $this->showModal = true;
+        $this->dispatch('open-modal', 'plan-form');
     }
 
     public function store()
@@ -79,6 +88,7 @@ class PlanIndex extends Component
         ]);
 
         $this->showModal = false;
+        $this->dispatch('close-modal', 'plan-form');
         $this->dispatch('toast', [
             'type' => 'success',
             'message' => 'Plano criado com sucesso!',
@@ -100,6 +110,7 @@ class PlanIndex extends Component
 
         $this->isEditMode = true;
         $this->showModal = true;
+        $this->dispatch('open-modal', 'plan-form');
     }
 
     public function update()
@@ -124,6 +135,7 @@ class PlanIndex extends Component
         ]);
 
         $this->showModal = false;
+        $this->dispatch('close-modal', 'plan-form');
         $this->dispatch('toast', [
             'type' => 'success',
             'message' => 'Plano atualizado com sucesso!',
@@ -137,8 +149,12 @@ class PlanIndex extends Component
         $this->confirmingDeletion = true;
     }
 
-    public function delete()
+    public function delete($id = null)
     {
+        if ($id !== null) {
+            $this->planToDelete = SubscriptionPlan::findOrFail($id);
+        }
+
         if ($this->planToDelete) {
             $this->planToDelete->delete();
             $this->dispatch('toast', [
@@ -154,5 +170,6 @@ class PlanIndex extends Component
     public function closeModal()
     {
         $this->showModal = false;
+        $this->dispatch('close-modal', 'plan-form');
     }
 }
