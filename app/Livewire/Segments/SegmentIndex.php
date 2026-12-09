@@ -82,6 +82,18 @@ class SegmentIndex extends Component
         }
     }
 
+    public function selectAllMatching()
+    {
+        $this->selected = $this->getSegmentsQuery()->pluck('id')->toArray();
+        $this->selectAll = true;
+    }
+
+    public function clearSelection()
+    {
+        $this->selected = [];
+        $this->selectAll = false;
+    }
+
     public function deleteSelected()
     {
         SegmentEffort::whereIn('segment_id', $this->selected)->delete();
@@ -100,12 +112,16 @@ class SegmentIndex extends Component
             ->findOrFail($id);
 
         $this->showLeaderboardModal = true;
+
+        $this->dispatch('open-modal', 'segment-leaderboard');
     }
 
     public function closeLeaderboardModal()
     {
         $this->showLeaderboardModal = false;
         $this->selectedSegment = null;
+
+        $this->dispatch('close-modal', 'segment-leaderboard');
     }
 
     public function confirmDelete($id)
@@ -173,6 +189,8 @@ class SegmentIndex extends Component
             'segments' => $segments,
             'sportTypes' => $sportTypes,
             'leaderboard' => $leaderboard,
+            'totalSegments' => Segment::count(),
+            'totalEfforts' => SegmentEffort::count(),
         ]);
     }
 }

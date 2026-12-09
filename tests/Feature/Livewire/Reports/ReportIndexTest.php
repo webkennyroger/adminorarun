@@ -150,4 +150,37 @@ class ReportIndexTest extends TestCase
             ->get(route('admin.reports.index'))
             ->assertForbidden();
     }
+
+    public function test_status_tabs_filter_the_list_and_show_counts()
+    {
+        $admin = $this->admin();
+        $reporter = User::factory()->create();
+
+        Report::create(['reporter_id' => $reporter->id, 'reason' => 'Motivo pendente', 'status' => 'pending']);
+        Report::create(['reporter_id' => $reporter->id, 'reason' => 'Motivo resolvido', 'status' => 'resolved']);
+
+        Livewire::actingAs($admin)
+            ->test(ReportIndex::class)
+            ->assertSee('Todas')
+            ->call('setStatusFilter', 'resolved')
+            ->assertSet('statusFilter', 'resolved')
+            ->assertSee('Motivo resolvido')
+            ->assertDontSee('Motivo pendente')
+            ->call('setStatusFilter', '')
+            ->assertSee('Motivo pendente');
+    }
+
+    public function test_view_opens_the_detail_modal_by_event()
+    {
+        $admin = $this->admin();
+        $reporter = User::factory()->create();
+        $report = Report::create(['reporter_id' => $reporter->id, 'reason' => 'Spam', 'status' => 'pending']);
+
+        Livewire::actingAs($admin)
+            ->test(ReportIndex::class)
+            ->call('view', $report->id)
+            ->assertDispatched('open-modal', 'report-detail')
+            ->call('markResolved', $report->id)
+            ->assertDispatched('close-modal', 'report-detail');
+    }
 }

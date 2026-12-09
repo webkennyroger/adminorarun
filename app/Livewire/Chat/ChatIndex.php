@@ -179,6 +179,8 @@ class ChatIndex extends Component
         $this->loadThreadMessages();
 
         $this->showThreadModal = true;
+
+        $this->dispatch('open-modal', 'chat-thread');
     }
 
     private function loadThreadMessages(): void
@@ -237,6 +239,8 @@ class ChatIndex extends Component
         $this->threadGroupId = null;
         $this->threadTitle = null;
         $this->threadMessages = [];
+
+        $this->dispatch('close-modal', 'chat-thread');
     }
 
     public function confirmMessageDeletion($messageId)

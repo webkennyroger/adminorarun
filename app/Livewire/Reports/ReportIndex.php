@@ -95,17 +95,27 @@ class ReportIndex extends Component
         $this->resetPage();
     }
 
+    public function setStatusFilter($value)
+    {
+        $this->statusFilter = (string) $value;
+        $this->resetPage();
+    }
+
     public function view($id)
     {
         $this->selectedReport = Report::with(['reporter', 'reportedUser.profile', 'reportedMessage', 'reportable'])
             ->findOrFail($id);
         $this->showViewModal = true;
+
+        $this->dispatch('open-modal', 'report-detail');
     }
 
     public function closeViewModal()
     {
         $this->showViewModal = false;
         $this->selectedReport = null;
+
+        $this->dispatch('close-modal', 'report-detail');
     }
 
     /**
@@ -157,6 +167,7 @@ class ReportIndex extends Component
         $this->showViewModal = false;
         $this->selectedReport = null;
 
+        $this->dispatch('close-modal', 'report-detail');
         $this->dispatch('toast', ['type' => 'success', 'message' => $message]);
     }
 
@@ -178,6 +189,12 @@ class ReportIndex extends Component
 
         return view('livewire.reports.report-index', [
             'reports' => $reports,
+            'statusCounts' => [
+                'all' => Report::count(),
+                'pending' => Report::where('status', 'pending')->count(),
+                'reviewed' => Report::where('status', 'reviewed')->count(),
+                'resolved' => Report::where('status', 'resolved')->count(),
+            ],
         ]);
     }
 }
