@@ -79,7 +79,7 @@
                                 <span class="min-w-0 flex-1 truncate xl:group-data-[rail=true]/side:hidden">{{ $item['label'] }}</span>
 
                                 @if ($item['badge'] > 0)
-                                    <span class="num min-w-5 bg-(--accent-gold) px-1.5 text-center text-[10px] font-semibold leading-5 text-(--text-on-gold) xl:group-data-[rail=true]/side:hidden"
+                                    <span class="num min-w-5 bg-(--accent-blue) px-1.5 text-center text-[10px] font-semibold leading-5 text-(--bg-panel) xl:group-data-[rail=true]/side:hidden"
                                         data-sidebar-badge="{{ $item['route'] }}">{{ $item['badge'] > 99 ? '99+' : $item['badge'] }}</span>
                                 @endif
                             </a>

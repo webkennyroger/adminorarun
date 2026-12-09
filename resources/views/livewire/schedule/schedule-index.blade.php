@@ -8,7 +8,9 @@
     </x-admin.page-header>
 
     <x-ui.card :padding="false">
-        <div id="calendar" class="min-h-[600px] pb-2"></div>
+        <div class="overflow-x-auto">
+            <div id="calendar" class="min-h-[600px] min-w-[640px] pb-2"></div>
+        </div>
     </x-ui.card>
 
     {{-- Modal de criar/editar evento --}}

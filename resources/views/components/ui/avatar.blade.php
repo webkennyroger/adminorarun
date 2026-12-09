@@ -18,6 +18,9 @@
 ])
 
 @php
+    // O accessor image_url cai para um avatar gerado em ui-avatars.com (claro, externo e recebe o nome do usuário): no painel valem as iniciais.
+    $src = $src && ! str_contains((string) $src, 'ui-avatars.com') ? $src : null;
+
     $sizes = [
         'xs' => 'size-6 text-[9px]',
         'sm' => 'size-8 text-[10px]',

@@ -43,7 +43,7 @@
         <x-ui.breadcrumbs :items="$breadcrumbs" class="mb-3" />
     @endif
 
-    <div class="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+    <div class="flex flex-col gap-4 sm:min-h-10 sm:flex-row sm:items-end sm:justify-between">
         <div class="min-w-0">
             <h1 class="font-display text-[1.75rem] uppercase leading-none tracking-[0.02em] text-(--text-primary) sm:text-[2.125rem]">{{ $title }}</h1>
             @if ($shortSubtitle)

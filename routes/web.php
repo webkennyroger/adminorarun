@@ -118,8 +118,10 @@ Route::middleware(['auth', 'check.admin.or.manager'])->group(function () {
         return response()->json(['success' => true]);
     })->name('api.events.destroy');
 
-    // Vitrine dos componentes do painel (fora do menu)
-    Route::get('/admin/ui', UiShowcase::class)->name('admin.ui');
+    // Vitrine dos componentes do painel (fora do menu): só em desenvolvimento e testes, não vai para produção
+    if (app()->environment(['local', 'testing'])) {
+        Route::get('/admin/ui', UiShowcase::class)->name('admin.ui');
+    }
 
     // Rota de Gerenciamento de Desafios Mensais (Admin)
     Route::get('/admin/challenges', ChallengeIndex::class)->name('admin.challenges.index');
