@@ -102,6 +102,28 @@ return [
             ],
         ],
 
+        // Banco do app Ora (Supabase/Postgres): os dados do app (perfis, posts, denúncias...) ficam
+        // aqui e o painel só lê/modera. O banco padrão (sqlite) guarda apenas o que é do painel:
+        // administradores, sessões, cache e filas. Veja docs/SUPABASE.md.
+        'supabase' => [
+            'driver' => 'pgsql',
+            'url' => env('SUPABASE_DB_URL'),
+            'host' => env('SUPABASE_DB_HOST', '127.0.0.1'),
+            'port' => env('SUPABASE_DB_PORT', '54322'),
+            'database' => env('SUPABASE_DB_DATABASE', 'postgres'),
+            'username' => env('SUPABASE_DB_USERNAME', 'postgres'),
+            'password' => env('SUPABASE_DB_PASSWORD', 'postgres'),
+            'charset' => 'utf8',
+            'prefix' => '',
+            'prefix_indexes' => true,
+            'search_path' => 'public',
+            'sslmode' => env('SUPABASE_DB_SSLMODE', 'prefer'),
+            'options' => [
+                // O pooler do Supabase (modo transação) não aceita prepared statements nomeados.
+                PDO::ATTR_EMULATE_PREPARES => true,
+            ],
+        ],
+
         'sqlsrv' => [
             'driver' => 'sqlsrv',
             'url' => env('DB_URL'),
