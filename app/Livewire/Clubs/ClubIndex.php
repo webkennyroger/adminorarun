@@ -2,353 +2,179 @@
 
 namespace App\Livewire\Clubs;
 
-use App\Models\Club;
-use Illuminate\Pagination\LengthAwarePaginator;
+use App\Livewire\Concerns\ManagesCatalog;
+use App\Models\Supabase\Club;
+use App\Models\Supabase\ClubMember;
+use App\Support\AuditLogger;
 use Livewire\Component;
-use Livewire\WithFileUploads;
 use Livewire\WithPagination;
 
+/**
+ * Moderação de clubes criados por usuários do app (public.clubs). O painel lista, mostra os membros
+ * (leitura) e remove/restaura: a remoção é soft delete (deleted_at), igual à função delete_club do app,
+ * e exige um motivo, registrado na auditoria. Não edita dados do clube nem remove membros.
+ */
 class ClubIndex extends Component
 {
-    use WithFileUploads, WithPagination;
+    use ManagesCatalog, WithPagination;
 
-    public $search = '';
+    private const MEMBERS_PAGE = 20;
 
-    public $filterCategory = '';
+    private const MEMBERS_MAX = 200;
 
-    public $filterPublic = '';
+    public string $search = '';
 
-    public $perPage = 10;
+    public int $perPage = 10;
 
-    public $selected = [];
+    /** active | removed | all */
+    public string $statusFilter = 'active';
 
-    public $selectAll = false;
+    public ?int $viewingId = null;
 
-    // Modal states
-    public $showCreateModal = false;
+    public int $membersLimit = self::MEMBERS_PAGE;
 
-    public $showEditModal = false;
+    public ?int $removingId = null;
 
-    public $showMembersModal = false;
+    public string $reason = '';
 
-    public $confirmingDeletion = false;
+    protected $queryString = ['search' => ['except' => '']];
 
-    // Club form data
-    public $clubId;
-
-    public $name;
-
-    public $description;
-
-    public $city;
-
-    public $state;
-
-    public $category;
-
-    public $is_public = true;
-
-    public $image;
-
-    public $avatar;
-
-    public $existing_image;
-
-    public $existing_avatar;
-
-    // Members modal state
-    public $selectedClub = null;
-
-    protected $queryString = ['search'];
-
-    private function getClubsQuery()
-    {
-        return Club::with('creator')
-            ->when($this->search, function ($query) {
-                $query->where(function ($q) {
-                    $q->where('name', 'like', '%'.$this->search.'%')
-                        ->orWhere('city', 'like', '%'.$this->search.'%');
-                });
-            })
-            ->when($this->filterCategory, function ($query) {
-                $query->where('category', $this->filterCategory);
-            })
-            ->when($this->filterPublic !== '', function ($query) {
-                $query->where('is_public', $this->filterPublic === '1');
-            })
-            ->latest();
-    }
-
-    protected function rules()
-    {
-        return [
-            'name' => 'required|string|max:255',
-            'description' => 'nullable|string',
-            'city' => 'required|string|max:255',
-            'state' => 'required|string|max:255',
-            'category' => 'required|string|max:255',
-            'is_public' => 'boolean',
-            'image' => 'nullable|image|max:2048',
-            'avatar' => 'nullable|image|max:2048',
-        ];
-    }
-
-    public function updatedPerPage()
+    public function updatingStatusFilter(): void
     {
         $this->resetPage();
     }
 
-    public function updatingSearch()
+    public function view(int $id): void
     {
-        $this->resetPage();
-    }
+        if (! Club::whereKey($id)->exists()) {
+            $this->toast('error', 'Clube não encontrado.');
 
-    public function updatingFilterCategory()
-    {
-        $this->resetPage();
-    }
-
-    public function updatingFilterPublic()
-    {
-        $this->resetPage();
-    }
-
-    public function toggleSelectAll()
-    {
-        if (! is_array($this->selected)) {
-            $this->selected = [];
-        }
-
-        $perPage = $this->perPage == -1 ? 100000 : $this->perPage;
-
-        if (count($this->selected) > 0) {
-            $this->selected = [];
-            $this->selectAll = false;
-        } else {
-            $this->selected = $this->getClubsQuery()
-                ->paginate($perPage)
-                ->pluck('id')
-                ->toArray();
-            $this->selectAll = true;
-        }
-    }
-
-    public function deleteSelected()
-    {
-        Club::whereIn('id', $this->selected)->delete();
-        $this->selected = [];
-        $this->selectAll = false;
-        $this->dispatch('toast', ['type' => 'success', 'message' => 'Clubes selecionados foram excluídos com sucesso!']);
-    }
-
-    public function create()
-    {
-        $this->reset(['clubId', 'name', 'description', 'city', 'state', 'category', 'image', 'avatar', 'existing_image', 'existing_avatar']);
-        $this->is_public = true;
-        $this->resetValidation();
-        $this->showCreateModal = true;
-    }
-
-    public function save()
-    {
-        $this->validate();
-
-        $data = [
-            'name' => $this->name,
-            'description' => $this->description,
-            'city' => $this->city,
-            'state' => $this->state,
-            'category' => $this->category,
-            'is_public' => $this->is_public,
-            // Clubes criados pelo admin não têm um usuário "dono" real no app,
-            // mas a coluna creator_id é NOT NULL (FK para users) e creator_name
-            // também é obrigatória. Usamos o próprio admin autenticado como criador.
-            'creator_id' => auth()->id(),
-            'creator_name' => auth()->user()->name,
-            'members_count' => 0,
-            'followers_count' => 0,
-        ];
-
-        if ($this->image) {
-            $data['image'] = $this->image->store('clubs', 'public');
-        }
-
-        if ($this->avatar) {
-            $data['avatar'] = $this->avatar->store('clubs', 'public');
-        }
-
-        Club::create($data);
-
-        $this->showCreateModal = false;
-        $this->reset(['clubId', 'name', 'description', 'city', 'state', 'category', 'image', 'avatar', 'existing_image', 'existing_avatar']);
-
-        $this->dispatch('toast', ['type' => 'success', 'message' => 'Clube criado com sucesso!']);
-    }
-
-    public function closeCreateModal()
-    {
-        $this->showCreateModal = false;
-        $this->resetValidation();
-    }
-
-    public function edit($id)
-    {
-        $club = Club::findOrFail($id);
-
-        $this->clubId = $club->id;
-        $this->name = $club->name;
-        $this->description = $club->description;
-        $this->city = $club->city;
-        $this->state = $club->state;
-        $this->category = $club->category;
-        $this->is_public = $club->is_public;
-        $this->existing_image = $club->image;
-        $this->existing_avatar = $club->avatar;
-        $this->image = null;
-        $this->avatar = null;
-
-        $this->showEditModal = true;
-    }
-
-    public function update()
-    {
-        $this->validate();
-
-        $club = Club::findOrFail($this->clubId);
-
-        $data = [
-            'name' => $this->name,
-            'description' => $this->description,
-            'city' => $this->city,
-            'state' => $this->state,
-            'category' => $this->category,
-            'is_public' => $this->is_public,
-        ];
-
-        if ($this->image) {
-            $data['image'] = $this->image->store('clubs', 'public');
-        }
-
-        if ($this->avatar) {
-            $data['avatar'] = $this->avatar->store('clubs', 'public');
-        }
-
-        $club->update($data);
-
-        $this->showEditModal = false;
-        $this->reset(['clubId', 'name', 'description', 'city', 'state', 'category', 'image', 'avatar', 'existing_image', 'existing_avatar']);
-
-        $this->dispatch('toast', ['type' => 'info', 'message' => 'Clube atualizado com sucesso!']);
-    }
-
-    public function closeEditModal()
-    {
-        $this->showEditModal = false;
-        $this->reset(['clubId', 'name', 'description', 'city', 'state', 'category', 'image', 'avatar', 'existing_image', 'existing_avatar']);
-        $this->resetValidation();
-    }
-
-    public function confirmDelete($id)
-    {
-        $this->clubId = $id;
-        $this->confirmingDeletion = true;
-    }
-
-    public function delete()
-    {
-        if ($this->clubId) {
-            // Club usa o trait SoftDeletes, então delete() apenas marca deleted_at.
-            Club::findOrFail($this->clubId)->delete();
-            $this->confirmingDeletion = false;
-            $this->clubId = null;
-            $this->dispatch('toast', [
-                'type' => 'error',
-                'message' => 'O clube foi removido do sistema!',
-                'title' => 'Clube excluído',
-            ]);
-        }
-    }
-
-    public function cancelDelete()
-    {
-        $this->confirmingDeletion = false;
-        $this->clubId = null;
-    }
-
-    public function manageMembers($id)
-    {
-        $this->selectedClub = Club::with('members')->findOrFail($id);
-        $this->showMembersModal = true;
-    }
-
-    public function closeMembersModal()
-    {
-        $this->showMembersModal = false;
-        $this->selectedClub = null;
-    }
-
-    public function promoteMember($userId)
-    {
-        if (! $this->selectedClub) {
             return;
         }
 
-        $this->selectedClub->members()->updateExistingPivot($userId, ['role' => 'admin']);
-        $this->selectedClub = $this->selectedClub->fresh(['members']);
-
-        $this->dispatch('toast', ['type' => 'success', 'message' => 'Membro promovido a admin do clube!']);
+        $this->viewingId = $id;
+        $this->membersLimit = self::MEMBERS_PAGE;
     }
 
-    public function demoteMember($userId)
+    public function closeView(): void
     {
-        if (! $this->selectedClub) {
+        $this->viewingId = null;
+    }
+
+    public function loadMoreMembers(): void
+    {
+        $this->membersLimit = min($this->membersLimit + self::MEMBERS_PAGE, self::MEMBERS_MAX);
+    }
+
+    public function confirmRemove(int $id): void
+    {
+        $this->removingId = $id;
+        $this->reason = '';
+        $this->resetErrorBag();
+    }
+
+    public function cancelRemove(): void
+    {
+        $this->removingId = null;
+        $this->reason = '';
+        $this->resetErrorBag();
+    }
+
+    public function remove(): void
+    {
+        $this->reason = trim($this->reason);
+        $this->validate(
+            ['reason' => ['required', 'string', 'min:5', 'max:500']],
+            [
+                'reason.required' => 'Informe o motivo da remoção.',
+                'reason.min' => 'O motivo precisa ter pelo menos 5 caracteres.',
+                'reason.max' => 'O motivo pode ter no máximo 500 caracteres.',
+            ]
+        );
+
+        $club = $this->removingId ? Club::find($this->removingId) : null;
+
+        if (! $club || $club->deleted_at) {
+            $this->cancelRemove();
+            $this->toast('error', 'Clube não encontrado.');
+
             return;
         }
 
-        $this->selectedClub->members()->updateExistingPivot($userId, ['role' => 'member']);
-        $this->selectedClub = $this->selectedClub->fresh(['members']);
+        $club->update(['deleted_at' => now()]);
 
-        $this->dispatch('toast', ['type' => 'success', 'message' => 'Membro rebaixado para membro comum.']);
+        AuditLogger::record('club.remove', 'club', $club->id, [
+            'name' => $club->name,
+            'creator_id' => $club->creator_id,
+            'members_count' => $club->members_count,
+            'reason' => $this->reason,
+        ]);
+
+        $this->cancelRemove();
+        $this->toast('success', 'O clube foi removido e saiu do app.', 'Clube removido');
     }
 
-    public function removeMember($userId)
+    public function restore(int $id): void
     {
-        if (! $this->selectedClub) {
+        $club = Club::find($id);
+
+        if (! $club || ! $club->deleted_at) {
+            $this->toast('error', 'Clube não encontrado.');
+
             return;
         }
 
-        $this->selectedClub->members()->detach($userId);
+        $club->update(['deleted_at' => null]);
 
-        if ($this->selectedClub->members_count > 0) {
-            $this->selectedClub->decrement('members_count');
-        }
-
-        $this->selectedClub = $this->selectedClub->fresh(['members']);
-
-        $this->dispatch('toast', ['type' => 'success', 'message' => 'Membro removido do clube.']);
+        AuditLogger::record('club.restore', 'club', $club->id, ['name' => $club->name]);
+        $this->toast('success', 'O clube voltou a aparecer no app.', 'Clube restaurado');
     }
 
     public function render()
     {
-        $categories = Club::query()->distinct()->pluck('category')->filter()->sort()->values();
+        $clubs = Club::query()
+            ->leftJoin('profiles', 'profiles.id', '=', 'clubs.creator_id')
+            ->select('clubs.*', 'profiles.name as creator_name')
+            ->when($this->statusFilter === 'active', fn ($q) => $q->whereNull('clubs.deleted_at'))
+            ->when($this->statusFilter === 'removed', fn ($q) => $q->whereNotNull('clubs.deleted_at'))
+            ->when(trim($this->search) !== '', function ($q) {
+                $pattern = $this->likePattern($this->search);
+                $q->where(fn ($q) => $q
+                    ->where('clubs.name', 'ilike', $pattern)
+                    ->orWhere('clubs.city', 'ilike', $pattern)
+                    ->orWhere('clubs.category', 'ilike', $pattern)
+                    ->orWhere('profiles.name', 'ilike', $pattern));
+            })
+            ->orderByDesc('clubs.created_at')
+            ->orderByDesc('clubs.id')
+            ->paginate($this->perPage);
 
-        if ($this->perPage == -1) {
-            $clubs = $this->getClubsQuery()->get();
+        $viewing = null;
+        $members = collect();
+        if ($this->viewingId) {
+            $viewing = Club::query()
+                ->leftJoin('profiles', 'profiles.id', '=', 'clubs.creator_id')
+                ->select('clubs.*', 'profiles.name as creator_name')
+                ->where('clubs.id', $this->viewingId)
+                ->first();
 
-            $clubs = new LengthAwarePaginator(
-                $clubs,
-                $clubs->count(),
-                $clubs->count(),
-                1,
-                ['path' => request()->url()]
-            );
-        } else {
-            $clubs = $this->getClubsQuery()->paginate($this->perPage);
+            if ($viewing) {
+                $members = ClubMember::query()
+                    ->join('profiles', 'profiles.id', '=', 'club_members.user_id')
+                    ->where('club_members.club_id', $viewing->id)
+                    ->orderByRaw("case club_members.role when 'creator' then 0 when 'admin' then 1 else 2 end")
+                    ->orderBy('club_members.created_at')
+                    ->limit($this->membersLimit)
+                    ->get(['club_members.user_id', 'club_members.role', 'club_members.created_at', 'profiles.name as user_name', 'profiles.nickname as user_nickname']);
+            }
         }
 
         return view('livewire.clubs.club-index', [
             'clubs' => $clubs,
-            'categories' => $categories,
+            'viewing' => $viewing,
+            'members' => $members,
+            'removing' => $this->removingId ? Club::find($this->removingId) : null,
+            'roleLabels' => ['creator' => 'Criador', 'admin' => 'Administrador', 'member' => 'Membro'],
         ]);
     }
 }

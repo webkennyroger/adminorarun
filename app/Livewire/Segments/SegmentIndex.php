@@ -2,177 +2,156 @@
 
 namespace App\Livewire\Segments;
 
-use App\Models\Segment;
-use App\Models\SegmentEffort;
-use Illuminate\Pagination\LengthAwarePaginator;
+use App\Livewire\Concerns\ManagesCatalog;
+use App\Models\Supabase\Segment;
+use App\Models\Supabase\SegmentEffort;
+use App\Support\AuditLogger;
 use Livewire\Component;
 use Livewire\WithPagination;
 
+/**
+ * Moderação de segmentos criados por usuários do app (public.segments). O painel lista, mostra a
+ * localização e o ranking de esforços (leitura) e remove. Não há coluna de ocultação: a remoção é
+ * definitiva (apaga também os esforços, por cascata) e por isso exige um motivo, registrado na auditoria.
+ * A geometria nunca é editada aqui.
+ */
 class SegmentIndex extends Component
 {
-    use WithPagination;
+    use ManagesCatalog, WithPagination;
 
-    public $search = '';
+    public string $search = '';
 
-    public $sportType = '';
+    public int $perPage = 10;
 
-    public $perPage = 10;
+    public string $sportFilter = '';
 
-    public $selected = [];
+    public ?int $viewingId = null;
 
-    public $selectAll = false;
+    public ?int $removingId = null;
 
-    // Leaderboard modal
-    public $showLeaderboardModal = false;
+    public string $reason = '';
 
-    public $selectedSegment = null;
+    protected $queryString = ['search' => ['except' => '']];
 
-    // Delete confirmation
-    public $confirmingDeletion = false;
-
-    public $segmentId;
-
-    protected $queryString = ['search'];
-
-    private function getSegmentsQuery()
-    {
-        return Segment::with('creator')
-            ->withCount('efforts')
-            ->when($this->search, function ($query) {
-                $query->where('name', 'like', '%'.$this->search.'%');
-            })
-            ->when($this->sportType, function ($query) {
-                $query->where('sport_type', $this->sportType);
-            })
-            ->latest();
-    }
-
-    public function updatedPerPage()
+    public function updatingSportFilter(): void
     {
         $this->resetPage();
     }
 
-    public function updatingSearch()
+    public function view(int $id): void
     {
-        $this->resetPage();
-    }
+        if (! Segment::whereKey($id)->exists()) {
+            $this->toast('error', 'Segmento não encontrado.');
 
-    public function updatingSportType()
-    {
-        $this->resetPage();
-    }
-
-    public function toggleSelectAll()
-    {
-        if (! is_array($this->selected)) {
-            $this->selected = [];
+            return;
         }
 
-        $perPage = $this->perPage == -1 ? 100000 : $this->perPage;
+        $this->viewingId = $id;
+    }
 
-        if (count($this->selected) > 0) {
-            $this->selected = [];
-            $this->selectAll = false;
-        } else {
-            $this->selected = $this->getSegmentsQuery()
-                ->paginate($perPage)
-                ->pluck('id')
-                ->toArray();
-            $this->selectAll = true;
+    public function closeView(): void
+    {
+        $this->viewingId = null;
+    }
+
+    public function confirmRemove(int $id): void
+    {
+        $this->removingId = $id;
+        $this->reason = '';
+        $this->resetErrorBag();
+    }
+
+    public function cancelRemove(): void
+    {
+        $this->removingId = null;
+        $this->reason = '';
+        $this->resetErrorBag();
+    }
+
+    public function remove(): void
+    {
+        $this->reason = trim($this->reason);
+        $this->validate(
+            ['reason' => ['required', 'string', 'min:5', 'max:500']],
+            [
+                'reason.required' => 'Informe o motivo da remoção.',
+                'reason.min' => 'O motivo precisa ter pelo menos 5 caracteres.',
+                'reason.max' => 'O motivo pode ter no máximo 500 caracteres.',
+            ]
+        );
+
+        $segment = $this->removingId ? Segment::find($this->removingId) : null;
+
+        if (! $segment) {
+            $this->cancelRemove();
+            $this->toast('error', 'Segmento não encontrado.');
+
+            return;
         }
-    }
 
-    public function deleteSelected()
-    {
-        SegmentEffort::whereIn('segment_id', $this->selected)->delete();
-        Segment::whereIn('id', $this->selected)->delete();
+        $efforts = $segment->efforts()->count();
+        $segment->delete();
 
-        $this->selected = [];
-        $this->selectAll = false;
+        AuditLogger::record('segment.remove', 'segment', $segment->id, [
+            'name' => $segment->name,
+            'sport_type' => $segment->sport_type,
+            'created_by' => $segment->created_by,
+            'efforts_removed' => $efforts,
+            'reason' => $this->reason,
+        ]);
 
-        $this->dispatch('toast', ['type' => 'success', 'message' => 'Segmentos selecionados foram excluídos com sucesso!']);
-    }
-
-    public function viewLeaderboard($id)
-    {
-        $this->selectedSegment = Segment::with('creator')
-            ->withCount('efforts')
-            ->findOrFail($id);
-
-        $this->showLeaderboardModal = true;
-    }
-
-    public function closeLeaderboardModal()
-    {
-        $this->showLeaderboardModal = false;
-        $this->selectedSegment = null;
-    }
-
-    public function confirmDelete($id)
-    {
-        $this->segmentId = $id;
-        $this->confirmingDeletion = true;
-    }
-
-    public function delete()
-    {
-        if ($this->segmentId) {
-            SegmentEffort::where('segment_id', $this->segmentId)->delete();
-            Segment::findOrFail($this->segmentId)->delete();
-
-            $this->confirmingDeletion = false;
-            $this->segmentId = null;
-
-            $this->dispatch('toast', [
-                'type' => 'error',
-                'message' => 'O segmento foi removido do sistema!',
-                'title' => 'Segmento excluído',
-            ]);
+        if ($this->viewingId === $segment->id) {
+            $this->viewingId = null;
         }
-    }
-
-    public function cancelDelete()
-    {
-        $this->confirmingDeletion = false;
-        $this->segmentId = null;
+        $this->cancelRemove();
+        $this->toast('success', 'O segmento foi removido.', 'Segmento removido');
     }
 
     public function render()
     {
-        $sportTypes = Segment::query()
-            ->select('sport_type')
-            ->distinct()
-            ->orderBy('sport_type')
-            ->pluck('sport_type');
+        $segments = Segment::query()
+            ->leftJoin('profiles', 'profiles.id', '=', 'segments.created_by')
+            ->select('segments.*', 'profiles.name as creator_name', 'profiles.nickname as creator_nickname')
+            ->selectSub(
+                SegmentEffort::query()->selectRaw('count(*)')->whereColumn('segment_efforts.segment_id', 'segments.id'),
+                'efforts_count'
+            )
+            ->when($this->sportFilter !== '', fn ($q) => $q->where('segments.sport_type', $this->sportFilter))
+            ->when(trim($this->search) !== '', function ($q) {
+                $pattern = $this->likePattern($this->search);
+                $q->where(fn ($q) => $q->where('segments.name', 'ilike', $pattern)->orWhere('profiles.name', 'ilike', $pattern));
+            })
+            ->orderByDesc('segments.created_at')
+            ->orderByDesc('segments.id')
+            ->paginate($this->perPage);
 
-        if ($this->perPage == -1) {
-            $segments = $this->getSegmentsQuery()->get();
-
-            $segments = new LengthAwarePaginator(
-                $segments,
-                $segments->count(),
-                $segments->count(),
-                1,
-                ['path' => request()->url()]
-            );
-        } else {
-            $segments = $this->getSegmentsQuery()->paginate($this->perPage);
-        }
-
+        $viewing = null;
         $leaderboard = collect();
+        if ($this->viewingId) {
+            $viewing = Segment::query()
+                ->leftJoin('profiles', 'profiles.id', '=', 'segments.created_by')
+                ->select('segments.*', 'profiles.name as creator_name', 'profiles.nickname as creator_nickname')
+                ->where('segments.id', $this->viewingId)
+                ->first();
 
-        if ($this->selectedSegment) {
-            $leaderboard = SegmentEffort::with('user')
-                ->where('segment_id', $this->selectedSegment->id)
-                ->orderBy('duration_seconds')
-                ->get()
-                ->values();
+            if ($viewing) {
+                // Leitura crua do ranking (sem as regras de privacidade do app): é para moderar.
+                $leaderboard = SegmentEffort::query()
+                    ->join('profiles', 'profiles.id', '=', 'segment_efforts.user_id')
+                    ->where('segment_efforts.segment_id', $viewing->id)
+                    ->orderBy('segment_efforts.duration_seconds')
+                    ->orderBy('segment_efforts.achieved_at')
+                    ->limit(20)
+                    ->get(['segment_efforts.id', 'segment_efforts.duration_seconds', 'segment_efforts.achieved_at', 'profiles.name as user_name', 'profiles.nickname as user_nickname']);
+            }
         }
 
         return view('livewire.segments.segment-index', [
             'segments' => $segments,
-            'sportTypes' => $sportTypes,
+            'sportTypes' => Segment::query()->distinct()->orderBy('sport_type')->limit(100)->pluck('sport_type'),
+            'viewing' => $viewing,
             'leaderboard' => $leaderboard,
+            'removing' => $this->removingId ? Segment::find($this->removingId) : null,
         ]);
     }
 }

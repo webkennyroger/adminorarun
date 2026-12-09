@@ -2,48 +2,36 @@
 
 namespace App\Livewire\Categories;
 
-use App\Models\Category;
-use Illuminate\Pagination\LengthAwarePaginator;
+use App\Livewire\Concerns\ManagesCatalog;
+use App\Models\Supabase\ChallengeCategory;
+use App\Support\AuditLogger;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
-use Livewire\Attributes\On;
 use Livewire\Component;
 use Livewire\WithPagination;
 
+/**
+ * Categorias de desafio (public.challenge_categories): o app só lê, o painel escreve.
+ */
 class CategoryIndex extends Component
 {
-    use WithPagination;
+    use ManagesCatalog, WithPagination;
 
-    // Propriedades para o formulário de criação/edição
-    public ?Category $editing = null;
+    public string $search = '';
+
+    public int $perPage = 10;
+
+    public bool $showModal = false;
+
+    public ?int $editingId = null;
 
     public string $name = '';
 
     public string $color = 'zinc';
 
-    // Controle dos modais
-    public bool $showModal = false;
+    public ?int $confirmingDeletionId = null;
 
-    public bool $confirmingDeletion = false;
-
-    public ?Category $categoryToDelete = null;
-
-    // Propriedades para busca e paginação
-    public string $search = '';
-
-    public int $perPage = 10;
-
-    public function updatedPerPage()
-    {
-        $this->resetPage();
-    }
-
-    // Propriedades para seleção
-    public $selected = [];
-
-    public bool $selectAll = false;
-
-    // Cores disponíveis para seleção
+    /** Cores que o <x-category-badge> sabe desenhar. */
     public array $availableColors = [
         'zinc' => 'Cinza',
         'red' => 'Vermelho',
@@ -65,186 +53,164 @@ class CategoryIndex extends Component
         'rose' => 'Rosé',
     ];
 
+    protected $queryString = ['search' => ['except' => '']];
+
     protected function rules(): array
     {
-        $rules = [
-            'name' => ['required', 'string', 'max:255'],
-            'color' => ['required', 'string', 'in:'.implode(',', array_keys($this->availableColors))],
-        ];
-
-        // Generate slug from name to validate it
+        // O slug nasce do nome e não muda ao renomear (o app pode usá-lo como identificador estável).
         $slug = Str::slug($this->name);
 
-        // Add unique rule for name and slug, ignoring current record if editing
-        $uniqueNameRule = Rule::unique('categories', 'name');
-        $uniqueSlugRule = Rule::unique('categories', 'slug')
-            ->where(function ($query) use ($slug) {
-                $query->where('slug', $slug);
-            });
+        $rules = [
+            'name' => [
+                'required', 'string', 'max:100',
+                Rule::unique('supabase.challenge_categories', 'name')->ignore($this->editingId),
+            ],
+            'color' => ['required', 'string', Rule::in(array_keys($this->availableColors))],
+        ];
 
-        if ($this->editing) {
-            $uniqueNameRule->ignore($this->editing->id);
-            $uniqueSlugRule->ignore($this->editing->id);
+        if ($this->editingId === null) {
+            $rules['name'][] = function (string $attribute, mixed $value, \Closure $fail) use ($slug) {
+                if ($slug === '' || ! preg_match('/^[a-z0-9]+(-[a-z0-9]+)*$/', $slug) || strlen($slug) > 100) {
+                    $fail('O nome precisa ter letras ou números.');
+                } elseif (ChallengeCategory::where('slug', $slug)->exists()) {
+                    $fail('Já existe uma categoria com este nome.');
+                }
+            };
         }
-
-        $rules['name'][] = $uniqueNameRule;
-        $rules['name'][] = $uniqueSlugRule;
 
         return $rules;
     }
 
     protected $messages = [
-        'name.required' => 'O nome da categoria é obrigatório',
-        'name.unique' => 'Já existe uma categoria com este nome',
-        'color.required' => 'Selecione uma cor para a categoria',
+        'name.required' => 'O nome da categoria é obrigatório.',
+        'name.max' => 'O nome pode ter no máximo 100 caracteres.',
+        'name.unique' => 'Já existe uma categoria com este nome.',
+        'color.required' => 'Selecione uma cor para a categoria.',
+        'color.in' => 'Selecione uma cor válida.',
     ];
 
-    private function getCategoriesQuery()
-    {
-        $query = Category::withCount('challenges');
-        if ($this->search) {
-            $query->where('name', 'like', '%'.$this->search.'%');
-        }
-
-        return $query->latest();
-    }
-
-    public function toggleSelectAll()
-    {
-        // Ensure $selected is always an array
-        if (! is_array($this->selected)) {
-            $this->selected = [];
-        }
-
-        $perPage = $this->perPage == -1 ? 100000 : $this->perPage;
-
-        if (count($this->selected) > 0) {
-            // If any are selected, deselect all
-            $this->selected = [];
-            $this->selectAll = false;
-        } else {
-            // Select all on current page
-            $this->selected = $this->getCategoriesQuery()
-                ->paginate($perPage)
-                ->pluck('id')
-                ->toArray();
-            $this->selectAll = true;
-        }
-    }
-
-    public function deleteSelected()
-    {
-        $count = count($this->selected);
-        Category::whereIn('id', $this->selected)->delete();
-
-        $message = $count === 1
-            ? 'A categoria selecionada foi excluída com sucesso!'
-            : "{$count} categorias foram excluídas com sucesso!";
-
-        $this->dispatch('toast', [
-            'type' => 'error',
-            'message' => $message,
-            'title' => 'Exclusão realizada',
-        ]);
-
-        $this->selected = [];
-        $this->selectAll = false;
-    }
-
-    public function create()
+    public function create(): void
     {
         $this->resetForm();
         $this->showModal = true;
     }
 
-    public function edit(Category $category)
+    public function edit(int $id): void
     {
-        $this->resetErrorBag();
-        $this->editing = $category;
+        $category = ChallengeCategory::find($id);
+        if (! $category) {
+            $this->toast('error', 'Categoria não encontrada.');
+
+            return;
+        }
+
+        $this->resetForm();
+        $this->editingId = $category->id;
         $this->name = $category->name;
         $this->color = $category->color;
         $this->showModal = true;
     }
 
-    public function save()
+    public function save(): void
     {
+        $this->name = trim($this->name);
         $this->validate();
 
-        $data = [
-            'name' => $this->name,
-            'slug' => Str::slug($this->name),
-            'color' => $this->color,
-        ];
+        if ($this->editingId !== null) {
+            $category = ChallengeCategory::find($this->editingId);
+            if (! $category) {
+                $this->closeModal();
+                $this->toast('error', 'Categoria não encontrada.');
 
-        if ($this->editing) {
-            $this->editing->update($data);
-            $this->dispatch('toast', [
-                'type' => 'info',
-                'message' => 'As alterações na categoria "'.$this->name.'" foram salvas com sucesso!',
-                'title' => 'Categoria atualizada',
-            ]);
+                return;
+            }
+
+            $category->fill(['name' => $this->name, 'color' => $this->color]);
+            $changes = $category->getDirty();
+            $category->save();
+
+            if ($changes !== []) {
+                AuditLogger::record('challenge_category.update', 'challenge_category', $category->id, $changes);
+            }
+            $this->toast('success', "A categoria \"{$this->name}\" foi atualizada.", 'Categoria atualizada');
         } else {
-            Category::create($data);
-            $this->dispatch('toast', [
-                'type' => 'success',
-                'message' => 'A categoria "'.$this->name.'" foi criada e está disponível para uso!',
-                'title' => 'Nova categoria criada',
+            $category = ChallengeCategory::create([
+                'name' => $this->name,
+                'slug' => Str::slug($this->name),
+                'color' => $this->color,
             ]);
+
+            AuditLogger::record('challenge_category.create', 'challenge_category', $category->id, [
+                'name' => $category->name,
+                'color' => $category->color,
+            ]);
+            $this->toast('success', "A categoria \"{$this->name}\" foi criada.", 'Categoria criada');
         }
 
+        $this->closeModal();
+    }
+
+    public function closeModal(): void
+    {
         $this->showModal = false;
         $this->resetForm();
     }
 
-    public function confirmDelete(Category $category)
+    public function confirmDelete(int $id): void
     {
-        $this->categoryToDelete = $category;
-        $this->confirmingDeletion = true;
+        $this->confirmingDeletionId = $id;
     }
 
-    public function delete()
+    public function cancelDelete(): void
     {
-        if ($this->categoryToDelete) {
-            $categoryName = $this->categoryToDelete->name;
-            $this->categoryToDelete->delete();
-            $this->dispatch('toast', [
-                'type' => 'error',
-                'message' => 'A categoria "'.$categoryName.'" foi removida do sistema!',
-                'title' => 'Categoria excluída',
-            ]);
+        $this->confirmingDeletionId = null;
+    }
+
+    public function delete(): void
+    {
+        $category = $this->confirmingDeletionId ? ChallengeCategory::find($this->confirmingDeletionId) : null;
+        $this->confirmingDeletionId = null;
+
+        if (! $category) {
+            $this->toast('error', 'Categoria não encontrada.');
+
+            return;
         }
 
-        $this->confirmingDeletion = false;
-        $this->categoryToDelete = null;
+        // challenges.category_id é ON DELETE RESTRICT (inclui desafios arquivados).
+        if ($category->challenges()->exists()) {
+            $this->toast('error', 'Há desafios nesta categoria (inclusive arquivados). Mova-os para outra categoria antes de excluir.', 'Categoria em uso');
+
+            return;
+        }
+
+        $category->delete();
+
+        AuditLogger::record('challenge_category.delete', 'challenge_category', $category->id, [
+            'name' => $category->name,
+        ]);
+        $this->toast('success', "A categoria \"{$category->name}\" foi excluída.", 'Categoria excluída');
     }
 
-    private function resetForm()
+    private function resetForm(): void
     {
         $this->resetErrorBag();
-        $this->editing = null;
+        $this->editingId = null;
         $this->name = '';
-
         $this->color = 'zinc';
     }
 
     public function render()
     {
-        if ($this->perPage == -1) {
-            $categories = $this->getCategoriesQuery()->get();
-
-            $categories = new LengthAwarePaginator(
-                $categories,
-                $categories->count(),
-                $categories->count(),
-                1,
-                ['path' => request()->url()]
-            );
-        } else {
-            $categories = $this->getCategoriesQuery()->paginate($this->perPage);
-        }
+        $categories = ChallengeCategory::query()
+            ->withCount('challenges')
+            ->when(trim($this->search) !== '', fn ($query) => $query->where('name', 'ilike', $this->likePattern($this->search)))
+            ->orderBy('name')
+            ->paginate($this->perPage);
 
         return view('livewire.categories.category-index', [
             'categories' => $categories,
+            'confirmingCategory' => $this->confirmingDeletionId ? ChallengeCategory::find($this->confirmingDeletionId) : null,
         ]);
     }
 }
