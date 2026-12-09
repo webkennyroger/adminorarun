@@ -2,140 +2,76 @@
 
 namespace App\Livewire\Stories;
 
-use App\Models\Story;
-use Illuminate\Pagination\LengthAwarePaginator;
+use App\Livewire\Concerns\ModeratesContent;
+use App\Models\Supabase\Story;
+use App\Support\AuthorLookup;
+use App\Support\ContentModeration;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\QueryException;
+use Illuminate\Support\Facades\DB;
 use Livewire\Component;
-use Livewire\WithPagination;
 
+/**
+ * Stories do app (public.stories) com remoção moderada: a linha sai do banco e a mídia do bucket `stories`.
+ */
 class StoryIndex extends Component
 {
-    use WithPagination;
+    use ModeratesContent;
 
-    public $search = '';
-
-    public $perPage = 10;
-
-    public $statusFilter = 'active';
-
-    public $selected = [];
-
-    public $selectAll = false;
-
-    public $storyId;
-
-    public $confirmingDeletion = false;
+    public string $statusFilter = 'active';
 
     protected $queryString = ['search', 'statusFilter'];
 
-    private function getStoriesQuery()
-    {
-        $query = Story::with('user')
-            ->when($this->search, function ($query) {
-                $query->whereHas('user', function ($userQuery) {
-                    $userQuery->where('name', 'like', '%'.$this->search.'%');
-                });
-            });
-
-        if ($this->statusFilter === 'active') {
-            $query->where('expires_at', '>', now())->orderBy('expires_at', 'asc');
-        } elseif ($this->statusFilter === 'expired') {
-            $query->where('expires_at', '<=', now())->orderByDesc('created_at');
-        } else {
-            $query->orderByDesc('created_at');
-        }
-
-        return $query;
-    }
-
-    public function updatedPerPage()
+    public function updatingStatusFilter(): void
     {
         $this->resetPage();
     }
 
-    public function updatingSearch()
+    public function confirmRemoval(): void
     {
-        $this->resetPage();
+        $this->ensureCanModerate();
+        $reason = $this->validatedReason();
+        $id = $this->removalId;
+
+        $this->attempt(function () use ($id, $reason) {
+            $result = ContentModeration::remove('story', (string) $id, $reason);
+            $this->reportRemoval($result, 'Story removido.');
+            $this->cancelRemoval();
+        });
     }
 
-    public function updatingStatusFilter()
+    private function filteredQuery(): Builder
     {
-        $this->resetPage();
-        $this->selected = [];
-        $this->selectAll = false;
-    }
-
-    public function toggleSelectAll()
-    {
-        if (! is_array($this->selected)) {
-            $this->selected = [];
-        }
-
-        $perPage = $this->perPage == -1 ? 100000 : $this->perPage;
-
-        if (count($this->selected) > 0) {
-            $this->selected = [];
-            $this->selectAll = false;
-        } else {
-            $this->selected = $this->getStoriesQuery()
-                ->paginate($perPage)
-                ->pluck('id')
-                ->toArray();
-            $this->selectAll = true;
-        }
-    }
-
-    public function deleteSelected()
-    {
-        Story::whereIn('id', $this->selected)->delete();
-        $this->selected = [];
-        $this->selectAll = false;
-        $this->dispatch('toast', ['type' => 'success', 'message' => 'Stories selecionadas foram excluídas com sucesso!']);
-    }
-
-    public function confirmDelete($id)
-    {
-        $this->storyId = $id;
-        $this->confirmingDeletion = true;
-    }
-
-    public function delete()
-    {
-        if ($this->storyId) {
-            Story::findOrFail($this->storyId)->delete();
-            $this->confirmingDeletion = false;
-            $this->storyId = null;
-            $this->dispatch('toast', [
-                'type' => 'error',
-                'message' => 'A story foi removida do sistema!',
-                'title' => 'Story excluída',
-            ]);
-        }
-    }
-
-    public function cancelDelete()
-    {
-        $this->confirmingDeletion = false;
-        $this->storyId = null;
+        return Story::query()
+            ->when($this->statusFilter === 'active', fn (Builder $q) => $q->whereRaw('stories.expires_at > now()')->orderBy('stories.expires_at'))
+            ->when($this->statusFilter === 'expired', fn (Builder $q) => $q->whereRaw('stories.expires_at <= now()')->orderByDesc('stories.created_at'))
+            ->when(! in_array($this->statusFilter, ['active', 'expired'], true), fn (Builder $q) => $q->orderByDesc('stories.created_at'))
+            ->when(trim($this->search) !== '', fn (Builder $q) => $q->whereIn('stories.user_id', $this->authorIdsMatching($this->likePattern($this->search))));
     }
 
     public function render()
     {
-        if ($this->perPage == -1) {
-            $stories = $this->getStoriesQuery()->get();
+        $stories = $this->paginateSafely(fn (int $perPage) => $this->filteredQuery()->orderByDesc('stories.id')->paginate($perPage));
 
-            $stories = new LengthAwarePaginator(
-                $stories,
-                $stories->count(),
-                $stories->count(),
-                1,
-                ['path' => request()->url()]
-            );
-        } else {
-            $stories = $this->getStoriesQuery()->paginate($this->perPage);
+        $totals = ['active' => 0, 'expired' => 0];
+
+        if (! $this->connectionError) {
+            try {
+                $row = DB::connection('supabase')->table('stories')
+                    ->selectRaw('count(*) filter (where expires_at > now()) as active, count(*) filter (where expires_at <= now()) as expired')
+                    ->first();
+                $totals = ['active' => (int) $row->active, 'expired' => (int) $row->expired];
+            } catch (QueryException) {
+                $this->connectionError = true;
+            }
         }
+
+        $authors = $this->connectionError ? [] : AuthorLookup::find(collect($stories->items())->pluck('user_id'));
 
         return view('livewire.stories.story-index', [
             'stories' => $stories,
+            'totals' => $totals,
+            'authors' => $authors,
         ]);
     }
 }
