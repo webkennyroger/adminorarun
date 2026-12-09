@@ -2,150 +2,128 @@
 
 namespace App\Livewire\Feed;
 
-use App\Models\Post;
-use Illuminate\Pagination\LengthAwarePaginator;
+use App\Livewire\Concerns\ModeratesContent;
+use App\Models\Supabase\Post;
+use App\Support\AuthorLookup;
+use App\Support\ContentModeration;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\QueryException;
 use Livewire\Component;
-use Livewire\WithPagination;
 
+/**
+ * Posts e enquetes do app (public.posts) com remoção moderada.
+ */
 class FeedIndex extends Component
 {
-    use WithPagination;
+    use ModeratesContent;
 
-    public $search = '';
+    public const SCOPES = [
+        'timeline' => 'Linha do tempo',
+        'community' => 'Comunidade',
+        'club' => 'Clube',
+    ];
 
-    public $typeFilter = '';
+    public string $typeFilter = '';
 
-    public $perPage = 10;
+    public string $scopeFilter = '';
 
-    public $selected = [];
+    public ?int $viewingId = null;
 
-    public $selectAll = false;
+    protected $queryString = ['search', 'typeFilter', 'scopeFilter'];
 
-    // Modal states
-    public $showViewModal = false;
-
-    public $confirmingDeletion = false;
-
-    public $selectedPost = null;
-
-    public $postId;
-
-    protected $queryString = ['search', 'typeFilter'];
-
-    private function getPostsQuery()
-    {
-        return Post::with('user')
-            ->withCount(['likes', 'comments'])
-            ->when($this->search, function ($query) {
-                $query->where('title', 'like', '%'.$this->search.'%')
-                    ->orWhere('content', 'like', '%'.$this->search.'%');
-            })
-            ->when($this->typeFilter, function ($query) {
-                $query->where('type', $this->typeFilter);
-            })
-            ->latest();
-    }
-
-    public function toggleSelectAll()
-    {
-        if (! is_array($this->selected)) {
-            $this->selected = [];
-        }
-
-        $perPage = $this->perPage == -1 ? 100000 : $this->perPage;
-
-        if (count($this->selected) > 0) {
-            $this->selected = [];
-            $this->selectAll = false;
-        } else {
-            $this->selected = $this->getPostsQuery()
-                ->paginate($perPage)
-                ->pluck('id')
-                ->toArray();
-            $this->selectAll = true;
-        }
-    }
-
-    public function deleteSelected()
-    {
-        Post::whereIn('id', $this->selected)->get()->each->delete();
-        $this->selected = [];
-        $this->selectAll = false;
-        $this->dispatch('toast', ['type' => 'success', 'message' => 'Publicações selecionadas foram excluídas com sucesso!']);
-    }
-
-    public function updatedPerPage()
+    public function updatingTypeFilter(): void
     {
         $this->resetPage();
     }
 
-    public function updatingSearch()
+    public function updatingScopeFilter(): void
     {
         $this->resetPage();
     }
 
-    public function updatingTypeFilter()
+    public function view(int $id): void
     {
-        $this->resetPage();
+        $this->viewingId = $id;
     }
 
-    public function view($id)
+    public function closeView(): void
     {
-        $this->selectedPost = Post::with(['user', 'pollOptions'])->findOrFail($id);
-        $this->showViewModal = true;
+        $this->viewingId = null;
     }
 
-    public function closeViewModal()
+    public function confirmRemoval(): void
     {
-        $this->showViewModal = false;
-        $this->selectedPost = null;
+        $this->ensureCanModerate();
+        $reason = $this->validatedReason();
+        $id = $this->removalId;
+
+        $this->attempt(function () use ($id, $reason) {
+            $result = ContentModeration::remove('post', (string) $id, $reason);
+            $this->reportRemoval($result, 'Publicação removida.');
+            $this->cancelRemoval();
+            $this->closeView();
+        });
     }
 
-    public function confirmDelete($id)
+    private function baseQuery(): Builder
     {
-        $this->postId = $id;
-        $this->confirmingDeletion = true;
+        return Post::query()
+            ->select('posts.*')
+            ->selectSub('select count(*) from post_likes where post_likes.post_id = posts.id', 'likes_count')
+            ->selectSub('select count(*) from comments where comments.post_id = posts.id', 'comments_count')
+            ->selectSub('select count(*) from poll_votes where poll_votes.post_id = posts.id', 'votes_count');
     }
 
-    public function delete()
+    private function filteredQuery(): Builder
     {
-        if ($this->postId) {
-            // Post::booted() already cascades comments, likes, poll options and poll votes.
-            Post::findOrFail($this->postId)->delete();
-            $this->confirmingDeletion = false;
-            $this->postId = null;
-            $this->dispatch('toast', [
-                'type' => 'error',
-                'message' => 'A publicação foi removida do sistema!',
-                'title' => 'Publicação excluída',
-            ]);
-        }
-    }
+        return $this->baseQuery()
+            ->when(in_array($this->typeFilter, ['post', 'poll'], true), fn (Builder $q) => $q->where('posts.type', $this->typeFilter))
+            ->when(isset(self::SCOPES[$this->scopeFilter]), fn (Builder $q) => $q->where('posts.scope', $this->scopeFilter))
+            ->when(trim($this->search) !== '', function (Builder $q) {
+                $like = $this->likePattern($this->search);
 
-    public function cancelDelete()
-    {
-        $this->confirmingDeletion = false;
-        $this->postId = null;
+                $q->where(function (Builder $q) use ($like) {
+                    $q->whereRaw('posts.title ilike ?', [$like])
+                        ->orWhereRaw('posts.content ilike ?', [$like])
+                        ->orWhereIn('posts.user_id', $this->authorIdsMatching($like));
+                });
+            });
     }
 
     public function render()
     {
-        if ($this->perPage == -1) {
-            $posts = $this->getPostsQuery()->get();
+        $posts = $this->paginateSafely(fn (int $perPage) => $this->filteredQuery()
+            ->orderByDesc('posts.created_at')
+            ->orderByDesc('posts.id')
+            ->paginate($perPage));
 
-            $posts = new LengthAwarePaginator(
-                $posts,
-                $posts->count(),
-                $posts->count(),
-                1,
-                ['path' => request()->url()]
-            );
-        } else {
-            $posts = $this->getPostsQuery()->paginate($this->perPage);
+        $viewing = null;
+
+        if (! $this->connectionError && $this->viewingId !== null) {
+            try {
+                $viewing = $this->findDetailed($this->viewingId);
+            } catch (QueryException) {
+                $this->connectionError = true;
+            }
+
+            if ($viewing === null && ! $this->connectionError) {
+                $this->viewingId = null;
+            }
         }
+
+        $authors = $this->connectionError ? [] : AuthorLookup::find(
+            collect($posts->items())->pluck('user_id')->merge($viewing ? [$viewing->user_id] : [])
+        );
 
         return view('livewire.feed.feed-index', [
             'posts' => $posts,
+            'viewing' => $viewing,
+            'authors' => $authors,
         ]);
+    }
+
+    private function findDetailed(int $id): ?Post
+    {
+        return $this->baseQuery()->with('options')->find($id);
     }
 }

@@ -2,137 +2,79 @@
 
 namespace App\Livewire\Comments;
 
-use App\Models\Comment;
-use Illuminate\Pagination\LengthAwarePaginator;
+use App\Livewire\Concerns\ModeratesContent;
+use App\Models\Supabase\Comment;
+use App\Support\AuthorLookup;
+use App\Support\ContentModeration;
+use Illuminate\Database\Eloquent\Builder;
 use Livewire\Component;
-use Livewire\WithPagination;
 
+/**
+ * Comentários de posts, enquetes e atividades do app (public.comments) com remoção moderada.
+ */
 class CommentIndex extends Component
 {
-    use WithPagination;
+    use ModeratesContent;
 
-    public $search = '';
+    public string $targetFilter = '';
 
-    public $perPage = 10;
+    public string $kindFilter = '';
 
-    public $selected = [];
+    protected $queryString = ['search', 'targetFilter', 'kindFilter'];
 
-    public $selectAll = false;
-
-    public $confirmingDeletion = false;
-
-    public $commentId;
-
-    protected $queryString = ['search'];
-
-    private function getCommentsQuery()
-    {
-        return Comment::with(['user', 'commentable', 'parent.user'])
-            ->when($this->search, function ($query) {
-                $query->where('body', 'like', '%'.$this->search.'%');
-            })
-            ->latest();
-    }
-
-    public function updatingSearch()
+    public function updatingTargetFilter(): void
     {
         $this->resetPage();
     }
 
-    public function updatedPerPage()
+    public function updatingKindFilter(): void
     {
         $this->resetPage();
     }
 
-    public function toggleSelectAll()
+    public function confirmRemoval(): void
     {
-        // Ensure $selected is always an array
-        if (! is_array($this->selected)) {
-            $this->selected = [];
-        }
+        $this->ensureCanModerate();
+        $reason = $this->validatedReason();
+        $id = $this->removalId;
 
-        $perPage = $this->perPage == -1 ? 100000 : $this->perPage;
-
-        if (count($this->selected) > 0) {
-            // If any are selected, deselect all
-            $this->selected = [];
-            $this->selectAll = false;
-        } else {
-            // Select all on current page
-            $this->selected = $this->getCommentsQuery()
-                ->paginate($perPage)
-                ->pluck('id')
-                ->toArray();
-            $this->selectAll = true;
-        }
+        $this->attempt(function () use ($id, $reason) {
+            $result = ContentModeration::remove('comment', (string) $id, $reason);
+            $this->reportRemoval($result, 'Comentário removido.');
+            $this->cancelRemoval();
+        });
     }
 
-    public function confirmDelete($id)
+    private function filteredQuery(): Builder
     {
-        $this->commentId = $id;
-        $this->confirmingDeletion = true;
-    }
+        return Comment::query()
+            ->select('comments.*')
+            ->selectSub('select count(*) from comments replies where replies.parent_id = comments.id', 'replies_count')
+            ->when($this->targetFilter === 'post', fn (Builder $q) => $q->whereNotNull('comments.post_id'))
+            ->when($this->targetFilter === 'activity', fn (Builder $q) => $q->whereNotNull('comments.activity_id'))
+            ->when($this->kindFilter === 'root', fn (Builder $q) => $q->whereNull('comments.parent_id'))
+            ->when($this->kindFilter === 'reply', fn (Builder $q) => $q->whereNotNull('comments.parent_id'))
+            ->when($this->kindFilter === 'media', fn (Builder $q) => $q->whereNotNull('comments.media_path'))
+            ->when(trim($this->search) !== '', function (Builder $q) {
+                $like = $this->likePattern($this->search);
 
-    public function cancelDelete()
-    {
-        $this->confirmingDeletion = false;
-        $this->commentId = null;
-    }
-
-    public function delete()
-    {
-        if ($this->commentId) {
-            // The comments table has parent_id -> comments.id with onDelete('cascade')
-            // at the database level (see 2025_12_12_000000_create_social_interactions_tables.php),
-            // AND the Comment model's booted() deleting hook already walks $comment->replies()
-            // and calls delete() on each one before removing the parent. That model-level
-            // recursion is what actually matters here: it makes sure every reply's own
-            // deleting event fires too, so likes attached to replies are cleaned up as well
-            // (likes are a polymorphic table with no FK, so DB cascade alone would never
-            // reach them). Calling Eloquent's delete() (not a raw query delete) is what
-            // keeps that event chain intact — replies are deleted in cascade, never left
-            // orphaned.
-            Comment::findOrFail($this->commentId)->delete();
-            $this->confirmingDeletion = false;
-            $this->commentId = null;
-            $this->dispatch('toast', [
-                'type' => 'error',
-                'message' => 'O comentário (e suas respostas) foi removido do sistema!',
-                'title' => 'Comentário excluído',
-            ]);
-        }
-    }
-
-    public function deleteSelected()
-    {
-        // Comment::destroy() loads each model and calls ->delete() on it individually,
-        // which keeps the booted() deleting hook (cascade of replies + likes) firing for
-        // every selected comment — unlike Comment::whereIn(...)->delete(), which would
-        // bypass model events entirely and leave replies/likes orphaned.
-        Comment::destroy($this->selected);
-        $this->selected = [];
-        $this->selectAll = false;
-        $this->dispatch('toast', ['type' => 'success', 'message' => 'Comentários selecionados foram excluídos com sucesso!']);
+                $q->where(fn (Builder $q) => $q->whereRaw('comments.body ilike ?', [$like])
+                    ->orWhereIn('comments.user_id', $this->authorIdsMatching($like)));
+            });
     }
 
     public function render()
     {
-        if ($this->perPage == -1) {
-            $comments = $this->getCommentsQuery()->get();
+        $comments = $this->paginateSafely(fn (int $perPage) => $this->filteredQuery()
+            ->orderByDesc('comments.created_at')
+            ->orderByDesc('comments.id')
+            ->paginate($perPage));
 
-            $comments = new LengthAwarePaginator(
-                $comments,
-                $comments->count(),
-                $comments->count(),
-                1,
-                ['path' => request()->url()]
-            );
-        } else {
-            $comments = $this->getCommentsQuery()->paginate($this->perPage);
-        }
+        $authors = $this->connectionError ? [] : AuthorLookup::find(collect($comments->items())->pluck('user_id'));
 
         return view('livewire.comments.comment-index', [
             'comments' => $comments,
+            'authors' => $authors,
         ]);
     }
 }

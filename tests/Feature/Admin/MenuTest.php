@@ -30,19 +30,10 @@ test('the menu is in Portuguese with the entries whose routes exist', function (
         ->and(array_column($items['Catálogo']['subItems'], 'name'))->toContain('Desafios', 'Segmentos', 'Clubes');
 });
 
-test('entries for routes that do not exist yet are skipped instead of breaking the menu', function () {
+test('every area of the panel is in the menu now that all modules are registered', function () {
     $this->actingAs(User::factory()->create());
 
-    expect(Route::has('admin.blocked-terms.index'))->toBeFalse();
-
-    $catalog = collect(MenuHelper::getMainNavItems())->firstWhere('name', 'Catálogo');
-    expect(array_column($catalog['subItems'], 'name'))->not->toContain('Termos bloqueados');
-});
-
-test('an entry appears as soon as its route is registered', function () {
-    $this->actingAs(User::factory()->create());
-    Route::get('/admin/blocked-terms', fn () => 'ok')->name('admin.blocked-terms.index');
-    app('router')->getRoutes()->refreshNameLookups();
+    expect(Route::has('admin.blocked-terms.index'))->toBeTrue();
 
     $catalog = collect(MenuHelper::getMainNavItems())->firstWhere('name', 'Catálogo');
     expect(array_column($catalog['subItems'], 'name'))->toContain('Termos bloqueados');

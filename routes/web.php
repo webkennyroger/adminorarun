@@ -34,4 +34,7 @@ Route::middleware(['auth', 'check.admin.or.manager'])->group(function () {
 
     // Catálogo sobre o Supabase (desafios, categorias, planos de treino, segmentos, clubes, termos bloqueados)
     require __DIR__.'/admin/catalog.php';
+
+    // Moderação sobre o Supabase (denúncias, feed, atividades, comentários, stories e chat)
+    require __DIR__.'/admin/moderation.php';
 });
