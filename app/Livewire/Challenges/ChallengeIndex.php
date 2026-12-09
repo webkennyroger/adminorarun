@@ -2,289 +2,311 @@
 
 namespace App\Livewire\Challenges;
 
-use App\Models\Category;
-use App\Models\Challenge;
-use App\Notifications\ChallengeCreated;
-use Illuminate\Pagination\LengthAwarePaginator;
+use App\Livewire\Concerns\ManagesCatalog;
+use App\Models\Supabase\Challenge;
+use App\Models\Supabase\ChallengeCategory;
+use App\Support\AuditLogger;
+use App\Support\SupabaseStorage;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 use Livewire\Component;
 use Livewire\WithFileUploads;
 use Livewire\WithPagination;
+use RuntimeException;
+use Throwable;
 
+/**
+ * Desafios do catálogo (public.challenges): o app só lê os não arquivados; o painel cria, edita,
+ * arquiva (deleted_at) e restaura. A imagem vai para o bucket `catalog` em challenges/{id}/{arquivo}.
+ */
 class ChallengeIndex extends Component
 {
-    use WithFileUploads, WithPagination;
+    use ManagesCatalog, WithFileUploads, WithPagination;
 
-    public $search = '';
+    public string $search = '';
 
-    public $perPage = 10;
+    public int $perPage = 10;
 
-    public $selected = [];
+    /** active | archived | all */
+    public string $statusFilter = 'active';
 
-    public $selectAll = false;
+    public string $categoryFilter = '';
 
-    public $isEmbedded = false;
+    public bool $showModal = false;
 
-    // Modal states
-    public $showViewModal = false;
+    public ?int $editingId = null;
 
-    public $showEditModal = false;
+    public string $title = '';
 
-    public $showCreateModal = false;
+    public string $description = '';
 
-    public $confirmingDeletion = false;
+    public string $start_date = '';
 
-    // Challenge data
-    public $selectedChallenge = null;
+    public string $end_date = '';
 
-    public $challengeId;
+    public string $goal_km = '';
 
-    public $title;
+    public $category_id = '';
 
-    public $description;
+    public bool $is_featured = false;
 
-    public $start_date;
+    public $image = null;
 
-    public $end_date;
+    public ?string $existingImagePath = null;
 
-    public $goal_km;
+    public bool $removeImage = false;
 
-    public $category_id;
+    public ?int $confirmingArchiveId = null;
 
-    public $image;
+    protected $queryString = ['search' => ['except' => '']];
 
-    public $existing_image;
-
-    public $is_featured = false;
-
-    protected $queryString = ['search'];
-
-    private function getChallengesQuery()
-    {
-        return Challenge::with('category')
-            ->when($this->search, function ($query) {
-                $query->where('title', 'like', '%'.$this->search.'%')
-                    ->orWhere('description', 'like', '%'.$this->search.'%');
-            })
-            ->latest();
-    }
-
-    public function toggleSelectAll()
-    {
-        // Ensure $selected is always an array
-        if (! is_array($this->selected)) {
-            $this->selected = [];
-        }
-
-        $perPage = $this->perPage == -1 ? 100000 : $this->perPage;
-
-        if (count($this->selected) > 0) {
-            // If any are selected, deselect all
-            $this->selected = [];
-            $this->selectAll = false;
-        } else {
-            // Select all on current page
-            $this->selected = $this->getChallengesQuery()
-                ->paginate($perPage)
-                ->pluck('id')
-                ->toArray();
-            $this->selectAll = true;
-        }
-    }
-
-    public function deleteSelected()
-    {
-        Challenge::whereIn('id', $this->selected)->delete();
-        $this->selected = [];
-        $this->selectAll = false;
-        $this->dispatch('toast', ['type' => 'success', 'message' => 'Desafios selecionados foram excluídos com sucesso!']);
-    }
-
-    protected function rules()
+    protected function rules(): array
     {
         return [
-            'title' => 'required|string|max:255',
-            'description' => 'required|string',
-            'start_date' => 'required|date',
-            'end_date' => 'required|date|after_or_equal:start_date',
-            'goal_km' => 'required|numeric|min:0',
-            'category_id' => 'required|exists:categories,id',
-            'image' => 'nullable|image|max:2048',
-            'is_featured' => 'boolean',
-
+            'title' => ['required', 'string', 'max:255'],
+            'description' => ['nullable', 'string', 'max:2000'],
+            'category_id' => ['required', 'integer', Rule::exists('supabase.challenge_categories', 'id')],
+            'start_date' => ['required', 'date_format:Y-m-d'],
+            'end_date' => ['required', 'date_format:Y-m-d', 'after_or_equal:start_date'],
+            'goal_km' => ['required', 'numeric', 'gt:0', 'max:999999.99', 'decimal:0,2'],
+            'is_featured' => ['boolean'],
+            'image' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:5120'],
         ];
     }
 
-    public function updatedPerPage()
+    protected $messages = [
+        'title.required' => 'O título é obrigatório.',
+        'title.max' => 'O título pode ter no máximo 255 caracteres.',
+        'description.max' => 'A descrição pode ter no máximo 2000 caracteres.',
+        'category_id.required' => 'Selecione uma categoria.',
+        'category_id.exists' => 'A categoria selecionada não existe.',
+        'start_date.required' => 'Informe a data de início.',
+        'start_date.date_format' => 'Data de início inválida.',
+        'end_date.required' => 'Informe a data de fim.',
+        'end_date.date_format' => 'Data de fim inválida.',
+        'end_date.after_or_equal' => 'A data de fim não pode ser anterior à de início.',
+        'goal_km.required' => 'Informe a meta em km.',
+        'goal_km.numeric' => 'A meta precisa ser um número.',
+        'goal_km.gt' => 'A meta precisa ser maior que zero.',
+        'goal_km.max' => 'A meta pode ter no máximo 999999,99 km.',
+        'goal_km.decimal' => 'A meta pode ter no máximo 2 casas decimais.',
+        'image.image' => 'O arquivo precisa ser uma imagem.',
+        'image.mimes' => 'A imagem precisa ser JPG, PNG ou WebP.',
+        'image.max' => 'A imagem pode ter no máximo 5 MB.',
+    ];
+
+    public function updatingStatusFilter(): void
     {
         $this->resetPage();
     }
 
-    public function updatingSearch()
+    public function updatingCategoryFilter(): void
     {
         $this->resetPage();
     }
 
-    public function view($id)
+    /** Valida o arquivo assim que é escolhido e descarta o inválido (evita prévia de arquivo que não é imagem). */
+    public function updatedImage(): void
     {
-        $this->selectedChallenge = Challenge::with('category')->findOrFail($id);
-        $this->showViewModal = true;
+        try {
+            $this->validateOnly('image');
+        } catch (ValidationException $e) {
+            $this->image = null;
+
+            throw $e;
+        }
     }
 
-    public function closeViewModal()
+    public function create(): void
     {
-        $this->showViewModal = false;
-        $this->selectedChallenge = null;
+        $this->resetForm();
+        $this->showModal = true;
     }
 
-    public function edit($id)
+    public function edit(int $id): void
     {
-        $challenge = Challenge::findOrFail($id);
+        $challenge = Challenge::find($id);
+        if (! $challenge) {
+            $this->toast('error', 'Desafio não encontrado.');
 
-        $this->challengeId = $challenge->id;
+            return;
+        }
+
+        $this->resetForm();
+        $this->editingId = $challenge->id;
         $this->title = $challenge->title;
         $this->description = $challenge->description;
         $this->start_date = $challenge->start_date->format('Y-m-d');
         $this->end_date = $challenge->end_date->format('Y-m-d');
-        $this->goal_km = $challenge->goal_km;
-        $this->category_id = $challenge->category_id;
+        $this->goal_km = (string) $challenge->goal_km;
         $this->category_id = $challenge->category_id;
         $this->is_featured = $challenge->is_featured;
-        $this->existing_image = $challenge->image;
-
-        $this->showEditModal = true;
+        $this->existingImagePath = $challenge->image_path;
+        $this->showModal = true;
     }
 
-    public function update()
+    public function save(): void
     {
-        $this->validate();
+        $this->title = trim($this->title);
+        $this->description = trim($this->description);
+        $validated = $this->validate();
 
-        $challenge = Challenge::findOrFail($this->challengeId);
-
-        $data = [
-            'title' => $this->title,
-            'description' => $this->description,
-            'start_date' => $this->start_date,
-            'end_date' => $this->end_date,
-            'goal_km' => $this->goal_km,
-            'category_id' => $this->category_id,
-            'is_featured' => $this->is_featured,
-
+        $fields = [
+            'title' => $validated['title'],
+            'description' => $validated['description'] ?? '',
+            'category_id' => (int) $validated['category_id'],
+            'start_date' => $validated['start_date'],
+            'end_date' => $validated['end_date'],
+            'goal_km' => $validated['goal_km'],
+            'is_featured' => (bool) $validated['is_featured'],
         ];
 
-        if ($this->image) {
-            $data['image'] = $this->image->store('challenges', 'public');
+        $oldImagePath = null;
+        $details = [];
+
+        try {
+            $challenge = DB::connection('supabase')->transaction(function () use ($fields, &$oldImagePath, &$details) {
+                if ($this->editingId !== null) {
+                    $challenge = Challenge::find($this->editingId);
+                    if (! $challenge) {
+                        throw new RuntimeException('Desafio não encontrado.');
+                    }
+                    $challenge->fill($fields);
+                    $details = $challenge->getDirty();
+                } else {
+                    $challenge = new Challenge($fields);
+                    $details = $fields;
+                }
+
+                if ($this->image) {
+                    $oldImagePath = $challenge->image_path;
+                    // O caminho precisa do id: em desafio novo, grava primeiro e envia o arquivo em seguida.
+                    $challenge->save();
+                    $challenge->image_path = $this->uploadImage($challenge);
+                    $details['image_path'] = $challenge->image_path;
+                } elseif ($this->removeImage && $challenge->image_path) {
+                    $oldImagePath = $challenge->image_path;
+                    $challenge->image_path = null;
+                    $details['image_path'] = null;
+                }
+
+                $challenge->save();
+
+                return $challenge;
+            });
+        } catch (RuntimeException $e) {
+            $this->addError($this->image ? 'image' : 'title', $e->getMessage());
+
+            return;
         }
 
-        if ($this->is_featured) {
-            Challenge::where('id', '!=', $challenge->id)->update(['is_featured' => false]);
+        $isNew = $this->editingId === null;
+
+        if ($isNew || $details !== []) {
+            AuditLogger::record($isNew ? 'challenge.create' : 'challenge.update', 'challenge', $challenge->id, $details);
         }
 
-        $challenge->update($data);
+        if ($oldImagePath && $oldImagePath !== $challenge->image_path) {
+            $this->removeFromStorage($oldImagePath);
+        }
 
-        $this->showEditModal = false;
-        $this->reset(['challengeId', 'title', 'description', 'start_date', 'end_date', 'goal_km', 'category_id', 'image', 'existing_image', 'is_featured']);
-
-        $this->dispatch('toast', ['type' => 'info', 'message' => 'Desafio atualizado com sucesso!']);
+        $this->toast('success', $isNew ? 'Desafio criado com sucesso!' : 'Desafio atualizado com sucesso!');
+        $this->closeModal();
     }
 
-    public function closeEditModal()
+    public function closeModal(): void
     {
-        $this->showEditModal = false;
-        $this->reset(['challengeId', 'title', 'description', 'start_date', 'end_date', 'goal_km', 'category_id', 'image', 'existing_image', 'is_featured']);
-        $this->resetValidation();
+        $this->showModal = false;
+        $this->resetForm();
     }
 
-    public function confirmDelete($id)
+    public function confirmArchive(int $id): void
     {
-        $this->challengeId = $id;
-        $this->confirmingDeletion = true;
+        $this->confirmingArchiveId = $id;
     }
 
-    public function delete()
+    public function cancelArchive(): void
     {
-        if ($this->challengeId) {
-            Challenge::findOrFail($this->challengeId)->delete();
-            $this->confirmingDeletion = false;
-            $this->challengeId = null;
-            $this->dispatch('toast', [
-                'type' => 'error',
-                'message' => 'O desafio foi removido do sistema!',
-                'title' => 'Desafio excluído',
-            ]);
+        $this->confirmingArchiveId = null;
+    }
+
+    public function archive(): void
+    {
+        $challenge = $this->confirmingArchiveId ? Challenge::find($this->confirmingArchiveId) : null;
+        $this->confirmingArchiveId = null;
+
+        if (! $challenge || $challenge->deleted_at) {
+            $this->toast('error', 'Desafio não encontrado.');
+
+            return;
+        }
+
+        $challenge->update(['deleted_at' => now()]);
+
+        AuditLogger::record('challenge.archive', 'challenge', $challenge->id, ['title' => $challenge->title]);
+        $this->toast('success', 'O desafio foi arquivado e saiu do app.', 'Desafio arquivado');
+    }
+
+    public function restore(int $id): void
+    {
+        $challenge = Challenge::find($id);
+
+        if (! $challenge || ! $challenge->deleted_at) {
+            $this->toast('error', 'Desafio não encontrado.');
+
+            return;
+        }
+
+        $challenge->update(['deleted_at' => null]);
+
+        AuditLogger::record('challenge.restore', 'challenge', $challenge->id, ['title' => $challenge->title]);
+        $this->toast('success', 'O desafio voltou a aparecer no app.', 'Desafio restaurado');
+    }
+
+    private function uploadImage(Challenge $challenge): string
+    {
+        $extension = $this->image->guessExtension() ?: 'jpg';
+        $extension = $extension === 'jpeg' ? 'jpg' : $extension;
+
+        return SupabaseStorage::upload('catalog', "challenges/{$challenge->id}/".Str::uuid().".{$extension}", $this->image);
+    }
+
+    private function removeFromStorage(string $path): void
+    {
+        try {
+            SupabaseStorage::remove('catalog', [$path]);
+        } catch (Throwable $e) {
+            // O arquivo antigo vira lixo no bucket, mas o desafio já está correto: só registra.
+            Log::warning('Não foi possível remover a imagem antiga do desafio no Storage.', ['path' => $path, 'error' => $e->getMessage()]);
         }
     }
 
-    public function cancelDelete()
+    private function resetForm(): void
     {
-        $this->confirmingDeletion = false;
-        $this->challengeId = null;
-    }
-
-    public function create()
-    {
-        $this->reset(['challengeId', 'title', 'description', 'start_date', 'end_date', 'goal_km', 'category_id', 'image', 'existing_image', 'is_featured']);
-        $this->resetValidation();
-        $this->showCreateModal = true;
-    }
-
-    public function save()
-    {
-        $this->validate();
-
-        $data = [
-            'title' => $this->title,
-            'description' => $this->description,
-            'start_date' => $this->start_date,
-            'end_date' => $this->end_date,
-            'goal_km' => $this->goal_km,
-            'category_id' => $this->category_id,
-            'is_featured' => $this->is_featured,
-        ];
-
-        if ($this->image) {
-            $data['image'] = $this->image->store('challenges', 'public');
-        }
-
-        if ($this->is_featured) {
-            Challenge::where('id', '>', 0)->update(['is_featured' => false]);
-        }
-
-        $challenge = Challenge::create($data);
-
-        auth()->user()->notify(new ChallengeCreated($challenge));
-
-        $this->showCreateModal = false;
-        $this->reset(['challengeId', 'title', 'description', 'start_date', 'end_date', 'goal_km', 'category_id', 'image', 'existing_image', 'is_featured']);
-
-        $this->dispatch('toast', ['type' => 'success', 'message' => 'Desafio criado com sucesso!']);
-    }
-
-    public function closeCreateModal()
-    {
-        $this->showCreateModal = false;
+        $this->resetErrorBag();
+        $this->reset(['editingId', 'title', 'description', 'start_date', 'end_date', 'goal_km', 'category_id', 'is_featured', 'image', 'existingImagePath', 'removeImage']);
     }
 
     public function render()
     {
-        $categories = Category::orderBy('name')->get();
-
-        if ($this->perPage == -1) {
-            $challenges = $this->getChallengesQuery()->get();
-
-            $challenges = new LengthAwarePaginator(
-                $challenges,
-                $challenges->count(),
-                $challenges->count(),
-                1,
-                ['path' => request()->url()]
-            );
-        } else {
-            $challenges = $this->getChallengesQuery()->paginate($this->perPage);
-        }
+        $challenges = Challenge::query()
+            ->with('category')
+            ->withCount('participants')
+            ->when($this->statusFilter === 'active', fn ($q) => $q->whereNull('deleted_at'))
+            ->when($this->statusFilter === 'archived', fn ($q) => $q->whereNotNull('deleted_at'))
+            ->when($this->categoryFilter !== '', fn ($q) => $q->where('category_id', (int) $this->categoryFilter))
+            ->when(trim($this->search) !== '', fn ($q) => $q->where('title', 'ilike', $this->likePattern($this->search)))
+            ->orderByDesc('start_date')
+            ->orderByDesc('id')
+            ->paginate($this->perPage);
 
         return view('livewire.challenges.challenge-index', [
             'challenges' => $challenges,
-            'categories' => $categories,
+            'categories' => ChallengeCategory::orderBy('name')->get(['id', 'name', 'color']),
+            'confirmingChallenge' => $this->confirmingArchiveId ? Challenge::find($this->confirmingArchiveId) : null,
         ]);
     }
 }
