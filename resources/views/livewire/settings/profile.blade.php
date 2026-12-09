@@ -70,42 +70,40 @@ new class extends Component {
 }; ?>
 
 <section class="w-full">
-    @include('partials.settings-heading')
-
-    <x-settings.layout :heading="__('Profile')" :subheading="__('Update your name and email address')">
-        <form wire:submit="updateProfileInformation" class="my-6 w-full space-y-6">
-            <flux:input wire:model="name" :label="__('Name')" type="text" required autofocus autocomplete="name" />
+    <x-settings.layout :heading="__('Profile')">
+        <form wire:submit="updateProfileInformation" class="space-y-5">
+            <x-ui.input wire:model="name" :label="__('Name')" type="text" required autofocus autocomplete="name"
+                :error="$errors->first('name')" />
 
             <div>
-                <flux:input wire:model="email" :label="__('Email')" type="email" required autocomplete="email" />
+                <x-ui.input wire:model="email" :label="__('Email')" type="email" required autocomplete="email"
+                    :error="$errors->first('email')" />
 
-                @if (auth()->user() instanceof \Illuminate\Contracts\Auth\MustVerifyEmail &&! auth()->user()->hasVerifiedEmail())
-                    <div>
-                        <flux:text class="mt-4">
+                @if (auth()->user() instanceof \Illuminate\Contracts\Auth\MustVerifyEmail && ! auth()->user()->hasVerifiedEmail())
+                    <div class="mt-3 space-y-2 text-[13px] text-(--text-secondary)">
+                        <p>
                             {{ __('Your email address is unverified.') }}
 
-                            <flux:link class="text-sm cursor-pointer" wire:click.prevent="resendVerificationNotification">
+                            <button type="button" class="font-semibold text-(--accent-blue) underline-offset-4 hover:underline" wire:click.prevent="resendVerificationNotification">
                                 {{ __('Click here to re-send the verification email.') }}
-                            </flux:link>
-                        </flux:text>
+                            </button>
+                        </p>
 
                         @if (session('status') === 'verification-link-sent')
-                            <flux:text class="mt-2 font-medium !dark:text-green-400 !text-green-600">
+                            <p class="font-semibold text-(--c-success-ink)">
                                 {{ __('A new verification link has been sent to your email address.') }}
-                            </flux:text>
+                            </p>
                         @endif
                     </div>
                 @endif
             </div>
 
-            <div class="flex items-center gap-4">
-                <div class="flex items-center justify-end">
-                    <flux:button variant="primary" type="submit" class="w-full" data-test="update-profile-button">
-                        {{ __('Save') }}
-                    </flux:button>
-                </div>
+            <div class="flex items-center gap-4 pt-2">
+                <x-ui.button type="submit" icon="check" wire:loading.attr="disabled" wire:target="updateProfileInformation" data-test="update-profile-button">
+                    {{ __('Save') }}
+                </x-ui.button>
 
-                <x-action-message class="me-3" on="profile-updated">
+                <x-action-message class="text-(--c-success-ink)" on="profile-updated">
                     {{ __('Saved.') }}
                 </x-action-message>
             </div>

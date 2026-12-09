@@ -37,43 +37,23 @@ new class extends Component {
 }; ?>
 
 <section class="w-full">
-    @include('partials.settings-heading')
-
-    <x-settings.layout :heading="__('Update password')" :subheading="__('Ensure your account is using a long, random password to stay secure')">
+    <x-settings.layout :heading="__('Update password')">
         <form method="POST" wire:submit="updatePassword" class="space-y-5">
-            <x-ui.input
-                wire:model="current_password"
-                :label="__('Current password')"
-                :error="$errors->first('current_password')"
-                type="password"
-                required
-                autocomplete="current-password"
-            />
-            <x-ui.input
-                wire:model="password"
-                :label="__('New password')"
-                :error="$errors->first('password')"
-                type="password"
-                required
-                autocomplete="new-password"
-            />
-            <x-ui.input
-                wire:model="password_confirmation"
-                :label="__('Confirm Password')"
-                :error="$errors->first('password_confirmation')"
-                type="password"
-                required
-                autocomplete="new-password"
-            />
+            <x-ui.input wire:model="current_password" :label="__('Current password')" type="password" required
+                autocomplete="current-password" :error="$errors->first('current_password')" />
+            <x-ui.input wire:model="password" :label="__('New password')" type="password" required
+                autocomplete="new-password" :error="$errors->first('password')" />
+            <x-ui.input wire:model="password_confirmation" :label="__('Confirm Password')" type="password" required
+                autocomplete="new-password" :error="$errors->first('password_confirmation')" />
 
-            <div class="flex items-center justify-end gap-4">
+            <div class="flex items-center gap-4 pt-2">
+                <x-ui.button type="submit" icon="check" wire:loading.attr="disabled" wire:target="updatePassword" data-test="update-password-button">
+                    {{ __('Save') }}
+                </x-ui.button>
+
                 <x-action-message class="text-(--c-success-ink)" on="password-updated">
                     {{ __('Saved.') }}
                 </x-action-message>
-
-                <x-ui.button type="submit" icon="check" data-test="update-password-button">
-                    {{ __('Save') }}
-                </x-ui.button>
             </div>
         </form>
     </x-settings.layout>

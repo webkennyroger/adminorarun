@@ -32,6 +32,12 @@ class UserIndex extends Component
 
     public $selectAll = false;
 
+    /** "Selecionar todos os N": vale para tudo o que a busca e o filtro atuais encontram, em todas as páginas. */
+    public $allMatching = false;
+
+    /** Filtro de plano/situação: '' (todos), 'premium', 'free' ou 'inactive'. */
+    public $status = '';
+
     public $name = '';
 
     public $email = '';
@@ -47,6 +53,8 @@ class UserIndex extends Component
     public $image;
 
     public $currentImage;
+
+    public $removePhoto = false;
 
     // Social Media
     public $mere = '';
@@ -83,12 +91,49 @@ class UserIndex extends Component
         ];
     }
 
-    public function deleteSelected()
+    public function setStatus($status)
     {
-        $count = count($this->selected);
-        User::whereIn('id', $this->selected)->delete();
+        $this->status = in_array($status, ['premium', 'free', 'inactive'], true) ? $status : '';
+        $this->clearSelection();
+        $this->resetPage();
+    }
+
+    public function updatedSearch()
+    {
+        $this->clearSelection();
+        $this->resetPage();
+    }
+
+    public function updatedSelected()
+    {
+        $this->allMatching = false;
+    }
+
+    public function selectAllMatching()
+    {
+        $this->allMatching = true;
+        $this->selected = $this->getUsersQuery()->pluck('users.id')->map(fn ($id) => (string) $id)->all();
+    }
+
+    public function clearSelection()
+    {
         $this->selected = [];
         $this->selectAll = false;
+        $this->allMatching = false;
+    }
+
+    public function selectedCount()
+    {
+        return is_array($this->selected) ? count($this->selected) : 0;
+    }
+
+    public function deleteSelected()
+    {
+        // O administrador logado nunca entra na exclusão em massa.
+        $ids = collect($this->selected)->reject(fn ($id) => (int) $id === auth()->id())->all();
+        $count = count($ids);
+        User::whereIn('id', $ids)->delete();
+        $this->clearSelection();
 
         $message = $count === 1
             ? 'O usuário selecionado foi excluído do sistema!'
@@ -107,7 +152,32 @@ class UserIndex extends Component
             ->where(function ($query) {
                 $query->where('name', 'like', '%'.$this->search.'%')
                     ->orWhere('email', 'like', '%'.$this->search.'%');
-            });
+            })
+            ->when($this->status !== '', fn ($query) => $this->applyStatus($query, $this->status));
+    }
+
+    /** Assinante = plano diferente de gratuito; gratuito = plano free/vazio ou sem perfil (mesma regra do painel). */
+    private function applyStatus($query, string $status)
+    {
+        return match ($status) {
+            'premium' => $query->whereHas('profile', fn ($q) => $q->whereNotNull('plan')->where('plan', '!=', '')->where('plan', '!=', 'free')),
+            'free' => $query->where(function ($q) {
+                $q->doesntHave('profile')->orWhereHas('profile', fn ($p) => $p->whereNull('plan')->orWhere('plan', '')->orWhere('plan', 'free'));
+            }),
+            'inactive' => $query->whereHas('profile', fn ($q) => $q->where('status', 'inactive')),
+            default => $query,
+        };
+    }
+
+    /** Totais das abas de filtro (independem da busca). */
+    private function statusCounts(): array
+    {
+        return [
+            'all' => User::count(),
+            'premium' => $this->applyStatus(User::query(), 'premium')->count(),
+            'free' => $this->applyStatus(User::query(), 'free')->count(),
+            'inactive' => $this->applyStatus(User::query(), 'inactive')->count(),
+        ];
     }
 
     public function toggleSelectAll()
@@ -121,8 +191,7 @@ class UserIndex extends Component
 
         if (count($this->selected) > 0) {
             // If any are selected, deselect all
-            $this->selected = [];
-            $this->selectAll = false;
+            $this->clearSelection();
         } else {
             // Select all on current page
             $this->selected = $this->getUsersQuery()
@@ -136,15 +205,17 @@ class UserIndex extends Component
     public function create()
     {
         $this->resetValidation();
-        $this->reset(['name', 'email', 'password', 'phone', 'city', 'state', 'image', 'currentImage', 'mere', 'instagram', 'x', 'facebook', 'youtube', 'userId', 'role', 'plan']);
+        $this->reset(['name', 'email', 'password', 'phone', 'city', 'state', 'image', 'currentImage', 'removePhoto', 'mere', 'instagram', 'x', 'facebook', 'youtube', 'userId', 'role', 'plan']);
         $this->isEditMode = false;
         $this->showModal = true;
+        $this->dispatch('open-modal', 'user-form');
     }
 
     public function edit($id)
     {
         $this->resetValidation();
         $user = User::with('profile')->findOrFail($id);
+        $this->reset(['image', 'removePhoto']);
         $this->userId = $user->id;
         $this->name = $user->name;
         $this->email = $user->email;
@@ -166,6 +237,7 @@ class UserIndex extends Component
 
         $this->isEditMode = true;
         $this->showModal = true;
+        $this->dispatch('open-modal', 'user-form');
     }
 
     public function store()
@@ -202,7 +274,7 @@ class UserIndex extends Component
 
         $user->profile()->create($profileData);
 
-        $this->showModal = false;
+        $this->closeModal();
         $this->dispatch('toast', [
             'type' => 'success',
             'message' => 'O usuário "'.$this->name.'" foi cadastrado com sucesso!',
@@ -243,6 +315,8 @@ class UserIndex extends Component
 
         if ($this->image) {
             $profileData['image'] = $this->image->store('profile-photos', 'public');
+        } elseif ($this->removePhoto) {
+            $profileData['image'] = null;
         }
 
         if ($user->profile) {
@@ -251,7 +325,7 @@ class UserIndex extends Component
             $user->profile()->create($profileData);
         }
 
-        $this->showModal = false;
+        $this->closeModal();
         $this->dispatch('toast', [
             'type' => 'info',
             'message' => 'Os dados do usuário "'.$this->name.'" foram atualizados!',
@@ -269,8 +343,12 @@ class UserIndex extends Component
         $this->confirmingDeletion = true;
     }
 
-    public function delete()
+    public function delete($id = null)
     {
+        if ($id !== null) {
+            $this->userToDelete = User::find($id);
+        }
+
         if ($this->userToDelete) {
             $userName = $this->userToDelete->name;
             $this->userToDelete->delete();
@@ -313,6 +391,7 @@ class UserIndex extends Component
     public function closeModal()
     {
         $this->showModal = false;
+        $this->dispatch('close-modal', 'user-form');
     }
 
     public function render()
@@ -335,6 +414,7 @@ class UserIndex extends Component
 
         return view('livewire.users.index', [
             'users' => $users,
-        ])->title('Users');
+            'counts' => $this->statusCounts(),
+        ])->title('Usuários');
     }
 }

@@ -2,7 +2,10 @@
 
 namespace App\Livewire\Dashboard\Stats;
 
-use App\Models\Goal;
+use App\Models\Activity;
+use App\Models\Message;
+use App\Models\Report;
+use App\Models\Support;
 use App\Models\User;
 use Livewire\Component;
 
@@ -10,43 +13,45 @@ class Stats extends Component
 {
     public $totalUsers;
 
+    public $newUsers;
+
     public $freeUsers;
 
     public $premiumUsers;
 
-    public $revenueGoal;
+    public $totalActivities;
 
-    public $activeGoals = [];
+    public $newActivities;
+
+    public $pendingReports;
+
+    public $openTickets;
+
+    public $unreadMessages;
 
     public function mount()
     {
-        $this->totalUsers = User::count();
+        $week = now()->subDays(7);
 
-        // Count premium users (users with a non-null and non-free plan in their profile)
+        $this->totalUsers = User::count();
+        $this->newUsers = User::where('created_at', '>=', $week)->count();
+
+        // Assinantes: usuários com plano diferente de gratuito no perfil
         $this->premiumUsers = User::whereHas('profile', function ($query) {
             $query->whereNotNull('plan')
                 ->where('plan', '!=', '')
                 ->where('plan', '!=', 'free');
         })->count();
 
-        // Free users are users with plan = 'free' or without profile
-        $this->freeUsers = User::where(function ($query) {
-            $query->doesntHave('profile')
-                ->orWhereHas('profile', function ($q) {
-                    $q->where('plan', 'free')
-                        ->orWhereNull('plan')
-                        ->orWhere('plan', '');
-                });
-        })->count();
+        // Gratuitos: plano 'free', vazio ou sem perfil
+        $this->freeUsers = $this->totalUsers - $this->premiumUsers;
 
-        // Fetch goals for the current month and key by metric
-        $this->activeGoals = Goal::where('period', 'monthly')
-            ->where('start_date', '<=', now())
-            ->where('end_date', '>=', now())
-            ->get()
-            ->keyBy('metric');
+        $this->totalActivities = Activity::count();
+        $this->newActivities = Activity::where('created_at', '>=', $week)->count();
 
-        $this->revenueGoal = $this->activeGoals['revenue']->target_value ?? 0;
+        $this->pendingReports = Report::where('status', 'pending')->count();
+        $this->openTickets = Support::whereIn('status', ['pending', 'open'])->count();
+        $this->unreadMessages = Message::where('receiver_id', auth()->id())->whereNull('read_at')->count();
     }
 
     public function render()
