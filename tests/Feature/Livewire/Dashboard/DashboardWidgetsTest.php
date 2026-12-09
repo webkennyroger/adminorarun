@@ -1,11 +1,11 @@
 <?php
 
-use App\Livewire\Dashboard\Countries\TopCountries;
-use App\Livewire\Dashboard\GoalChart;
-use App\Livewire\Dashboard\SocialMediaStats;
+use App\Livewire\Dashboard\Recent;
 use App\Livewire\Dashboard\Stats\Stats;
 use App\Livewire\Dashboard\UserGrowthChart;
-use App\Models\Goal;
+use App\Models\Activity;
+use App\Models\Report;
+use App\Models\Support;
 use App\Models\User;
 use Illuminate\Support\Carbon;
 use Livewire\Livewire;
@@ -18,7 +18,7 @@ function makeAdmin(): User
     return $admin;
 }
 
-test('Stats widget computes user/plan counts and revenue goal from seeded data', function () {
+test('Stats widget counts users, plans, activities and pending work from the database', function () {
     $admin = makeAdmin();
 
     // 2 premium (non-free) users, 3 free users (explicit 'free' plan), admin itself has no profile plan set (free by default)
@@ -28,52 +28,41 @@ test('Stats widget computes user/plan counts and revenue goal from seeded data',
     User::factory()->create()->profile()->update(['plan' => 'free']);
     User::factory()->create()->profile()->update(['plan' => 'free']);
 
-    Goal::factory()->create([
-        'metric' => 'revenue',
-        'period' => 'monthly',
-        'target_value' => 12345.67,
-        'start_date' => now()->startOfMonth(),
-        'end_date' => now()->endOfMonth(),
-    ]);
+    Report::create(['reporter_id' => $admin->id, 'reason' => 'Spam', 'status' => 'pending']);
+    Report::create(['reporter_id' => $admin->id, 'reason' => 'Ofensa', 'status' => 'resolved']);
+    Support::factory()->create(['status' => 'open']);
+    Support::factory()->create(['status' => 'closed']);
+    Activity::factory()->count(2)->create();
 
     $totalUsers = User::count();
-    $premiumUsers = 2;
-    $freeUsers = $totalUsers - $premiumUsers;
 
     Livewire::actingAs($admin)
         ->test(Stats::class)
         ->assertOk()
         ->assertSet('totalUsers', $totalUsers)
-        ->assertSet('premiumUsers', $premiumUsers)
-        ->assertSet('freeUsers', $freeUsers)
-        ->assertSet('revenueGoal', '12345.67');
+        ->assertSet('premiumUsers', 2)
+        ->assertSet('freeUsers', $totalUsers - 2)
+        ->assertSet('totalActivities', 2)
+        ->assertSet('pendingReports', 1)
+        ->assertSet('openTickets', 1)
+        ->assertSee('Status do sistema')
+        ->assertSee('Com pendências');
 });
 
-test('GoalChart widget computes goal percentage from the active monthly users goal', function () {
-    $admin = makeAdmin();
-
-    Goal::factory()->create([
-        'metric' => 'users',
-        'period' => 'monthly',
-        'target_value' => 100,
-        'start_date' => now()->startOfMonth(),
-        'end_date' => now()->endOfMonth(),
-    ]);
-
-    $usersThisMonth = User::whereBetween('created_at', [now()->startOfMonth(), now()->endOfMonth()])->count();
-
-    Livewire::actingAs($admin)
-        ->test(GoalChart::class)
-        ->assertOk()
-        ->assertSet('targetValue', '100.00')
-        ->assertSet('goalPercentage', round(($usersThisMonth / 100) * 100, 2));
+test('Stats widget shows the ready state when nothing is pending', function () {
+    Livewire::actingAs(makeAdmin())
+        ->test(Stats::class)
+        ->assertSet('pendingReports', 0)
+        ->assertSet('openTickets', 0)
+        ->assertSee('Pronto');
 });
 
-test('UserGrowthChart widget computes current period user counts and chart series', function () {
+test('UserGrowthChart widget computes current period counts and chart series for users and activities', function () {
     $admin = makeAdmin();
 
     $now = Carbon::now();
     User::factory()->count(3)->create(['created_at' => $now]);
+    Activity::factory()->count(2)->create(['created_at' => $now]);
 
     $totalUsers = User::count();
     $currentMonthUsers = User::whereMonth('created_at', $now->month)
@@ -84,39 +73,49 @@ test('UserGrowthChart widget computes current period user counts and chart serie
         ->test(UserGrowthChart::class)
         ->assertOk()
         ->assertSet('totalUsers', $totalUsers)
-        ->assertSet('currentPeriodUsers', $currentMonthUsers);
+        ->assertSet('currentPeriodUsers', $currentMonthUsers)
+        ->assertSet('totalActivities', 2);
 
     expect($component->get('chartLabels'))->toHaveCount(12);
     expect($component->get('usersChartValues'))->toHaveCount(12);
-    // Today's bucket (last element) should reflect the users created "now".
+    expect($component->get('activitiesChartValues'))->toHaveCount(12);
+    // Today's bucket (last element) should reflect the rows created "now".
     expect(array_sum($component->get('usersChartValues')))->toBeGreaterThanOrEqual(3);
+    expect(array_sum($component->get('activitiesChartValues')))->toBe(2);
 });
 
-test('TopCountries widget renders its static country ranking sorted by users descending', function () {
-    $admin = makeAdmin();
+test('UserGrowthChart widget switches the period and ignores unknown periods', function () {
+    $component = Livewire::actingAs(makeAdmin())
+        ->test(UserGrowthChart::class)
+        ->call('setPeriod', 'yearly')
+        ->assertSet('period', 'yearly');
 
-    $component = Livewire::actingAs($admin)
-        ->test(TopCountries::class)
-        ->assertOk();
+    expect($component->get('chartLabels'))->toHaveCount(12);
 
-    $countries = $component->get('countries');
-    expect($countries)->not->toBeEmpty();
-
-    $userCounts = array_column($countries, 'users');
-    $sorted = $userCounts;
-    rsort($sorted);
-    expect($userCounts)->toEqual($sorted);
+    $component->call('setPeriod', 'weekly')->assertSet('period', 'yearly');
 });
 
-test('SocialMediaStats widget renders its channel stats', function () {
+test('Recent widget lists pending reports and the latest users with links', function () {
     $admin = makeAdmin();
+    $reporter = User::factory()->create(['name' => 'Joana Denunciante']);
 
-    $component = Livewire::actingAs($admin)
-        ->test(SocialMediaStats::class)
-        ->assertOk();
+    Report::create(['reporter_id' => $reporter->id, 'reason' => 'Conteudo improprio', 'status' => 'pending']);
+    Report::create(['reporter_id' => $reporter->id, 'reason' => 'Ja resolvida', 'status' => 'resolved']);
 
-    expect($component->get('stats'))->not->toBeEmpty();
-    foreach ($component->get('stats') as $stat) {
-        expect($stat)->toHaveKeys(['name', 'handle', 'growth', 'path', 'color_bg', 'color_text']);
-    }
+    Livewire::actingAs($admin)
+        ->test(Recent::class)
+        ->assertOk()
+        ->assertSee('Conteudo improprio')
+        ->assertDontSee('Ja resolvida')
+        ->assertSee('Joana Denunciante')
+        ->assertSee(route('users.show', $reporter->id));
+});
+
+test('the dashboard no longer renders the template demo widgets', function () {
+    $this->actingAs(makeAdmin())
+        ->get(route('dashboard'))
+        ->assertOk()
+        ->assertSee('Status do sistema')
+        ->assertDontSee('Principais países')
+        ->assertDontSee('Instagram');
 });
