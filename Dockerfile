@@ -58,6 +58,7 @@ RUN chmod +x /usr/local/bin/entrypoint.sh \
     && mkdir -p storage/app/public storage/framework/cache/data storage/framework/sessions \
         storage/framework/views storage/logs bootstrap/cache database/sqlite \
         /data/caddy /config/caddy \
+    \&\& ln -sfn /app/storage/app/public /app/public/storage 
     && setcap CAP_NET_BIND_SERVICE=+eip /usr/local/bin/frankenphp \
     && chown -R www-data:www-data storage bootstrap/cache database/sqlite /data /config
 
