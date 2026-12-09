@@ -56,6 +56,10 @@ class ClubIndex extends Component
 
     public $existing_avatar;
 
+    public $removeImage = false;
+
+    public $removeAvatar = false;
+
     // Members modal state
     public $selectedClub = null;
 
@@ -133,6 +137,24 @@ class ClubIndex extends Component
         }
     }
 
+    public function setFilterPublic($value)
+    {
+        $this->filterPublic = (string) $value;
+        $this->resetPage();
+    }
+
+    public function selectAllMatching()
+    {
+        $this->selected = $this->getClubsQuery()->pluck('id')->toArray();
+        $this->selectAll = true;
+    }
+
+    public function clearSelection()
+    {
+        $this->selected = [];
+        $this->selectAll = false;
+    }
+
     public function deleteSelected()
     {
         Club::whereIn('id', $this->selected)->delete();
@@ -143,10 +165,12 @@ class ClubIndex extends Component
 
     public function create()
     {
-        $this->reset(['clubId', 'name', 'description', 'city', 'state', 'category', 'image', 'avatar', 'existing_image', 'existing_avatar']);
+        $this->reset(['clubId', 'name', 'description', 'city', 'state', 'category', 'image', 'avatar', 'existing_image', 'existing_avatar', 'removeImage', 'removeAvatar']);
         $this->is_public = true;
         $this->resetValidation();
         $this->showCreateModal = true;
+
+        $this->dispatch('open-modal', 'club-form');
     }
 
     public function save()
@@ -180,8 +204,9 @@ class ClubIndex extends Component
         Club::create($data);
 
         $this->showCreateModal = false;
-        $this->reset(['clubId', 'name', 'description', 'city', 'state', 'category', 'image', 'avatar', 'existing_image', 'existing_avatar']);
+        $this->reset(['clubId', 'name', 'description', 'city', 'state', 'category', 'image', 'avatar', 'existing_image', 'existing_avatar', 'removeImage', 'removeAvatar']);
 
+        $this->dispatch('close-modal', 'club-form');
         $this->dispatch('toast', ['type' => 'success', 'message' => 'Clube criado com sucesso!']);
     }
 
@@ -189,6 +214,8 @@ class ClubIndex extends Component
     {
         $this->showCreateModal = false;
         $this->resetValidation();
+
+        $this->dispatch('close-modal', 'club-form');
     }
 
     public function edit($id)
@@ -206,8 +233,13 @@ class ClubIndex extends Component
         $this->existing_avatar = $club->avatar;
         $this->image = null;
         $this->avatar = null;
+        $this->removeImage = false;
+        $this->removeAvatar = false;
+        $this->resetValidation();
 
         $this->showEditModal = true;
+
+        $this->dispatch('open-modal', 'club-form');
     }
 
     public function update()
@@ -227,25 +259,32 @@ class ClubIndex extends Component
 
         if ($this->image) {
             $data['image'] = $this->image->store('clubs', 'public');
+        } elseif ($this->removeImage) {
+            $data['image'] = null;
         }
 
         if ($this->avatar) {
             $data['avatar'] = $this->avatar->store('clubs', 'public');
+        } elseif ($this->removeAvatar) {
+            $data['avatar'] = null;
         }
 
         $club->update($data);
 
         $this->showEditModal = false;
-        $this->reset(['clubId', 'name', 'description', 'city', 'state', 'category', 'image', 'avatar', 'existing_image', 'existing_avatar']);
+        $this->reset(['clubId', 'name', 'description', 'city', 'state', 'category', 'image', 'avatar', 'existing_image', 'existing_avatar', 'removeImage', 'removeAvatar']);
 
+        $this->dispatch('close-modal', 'club-form');
         $this->dispatch('toast', ['type' => 'info', 'message' => 'Clube atualizado com sucesso!']);
     }
 
     public function closeEditModal()
     {
         $this->showEditModal = false;
-        $this->reset(['clubId', 'name', 'description', 'city', 'state', 'category', 'image', 'avatar', 'existing_image', 'existing_avatar']);
+        $this->reset(['clubId', 'name', 'description', 'city', 'state', 'category', 'image', 'avatar', 'existing_image', 'existing_avatar', 'removeImage', 'removeAvatar']);
         $this->resetValidation();
+
+        $this->dispatch('close-modal', 'club-form');
     }
 
     public function confirmDelete($id)
@@ -279,12 +318,16 @@ class ClubIndex extends Component
     {
         $this->selectedClub = Club::with('members')->findOrFail($id);
         $this->showMembersModal = true;
+
+        $this->dispatch('open-modal', 'club-members');
     }
 
     public function closeMembersModal()
     {
         $this->showMembersModal = false;
         $this->selectedClub = null;
+
+        $this->dispatch('close-modal', 'club-members');
     }
 
     public function promoteMember($userId)
@@ -349,6 +392,9 @@ class ClubIndex extends Component
         return view('livewire.clubs.club-index', [
             'clubs' => $clubs,
             'categories' => $categories,
+            'totalClubs' => Club::count(),
+            'publicClubs' => Club::where('is_public', true)->count(),
+            'totalMembers' => (int) Club::sum('members_count'),
         ]);
     }
 }

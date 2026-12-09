@@ -130,4 +130,53 @@ class ClubIndexTest extends TestCase
             'user_id' => $member->id,
         ]);
     }
+
+    public function test_set_filter_public_filters_the_list()
+    {
+        $admin = $this->admin();
+        Club::factory()->create(['name' => 'Clube Aberto', 'is_public' => true]);
+        Club::factory()->create(['name' => 'Clube Fechado', 'is_public' => false]);
+
+        Livewire::actingAs($admin)
+            ->test(ClubIndex::class)
+            ->call('setFilterPublic', '0')
+            ->assertSee('Clube Fechado')
+            ->assertDontSee('Clube Aberto')
+            ->call('setFilterPublic', '')
+            ->assertSee('Clube Aberto')
+            ->assertSee('Clube Fechado');
+    }
+
+    public function test_select_all_matching_and_clear_selection()
+    {
+        $admin = $this->admin();
+        Club::factory()->count(3)->create();
+
+        Livewire::actingAs($admin)
+            ->test(ClubIndex::class)
+            ->set('perPage', 5)
+            ->call('selectAllMatching')
+            ->assertCount('selected', 3)
+            ->call('clearSelection')
+            ->assertSet('selected', []);
+    }
+
+    public function test_edit_opens_the_form_modal_and_can_remove_the_images()
+    {
+        $admin = $this->admin();
+        $club = Club::factory()->create(['image' => 'clubs/cover.jpg', 'avatar' => 'clubs/avatar.jpg']);
+
+        Livewire::actingAs($admin)
+            ->test(ClubIndex::class)
+            ->call('edit', $club->id)
+            ->assertDispatched('open-modal', 'club-form')
+            ->set('removeImage', true)
+            ->set('removeAvatar', true)
+            ->call('update')
+            ->assertDispatched('close-modal', 'club-form');
+
+        $club->refresh();
+        $this->assertNull($club->image);
+        $this->assertNull($club->avatar);
+    }
 }

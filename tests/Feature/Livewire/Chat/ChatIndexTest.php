@@ -141,4 +141,19 @@ class ChatIndexTest extends TestCase
             ->get(route('admin.chat.index'))
             ->assertForbidden();
     }
+
+    public function test_thread_modal_is_opened_and_closed_by_event()
+    {
+        $admin = User::factory()->create();
+        $admin->profile()->update(['role' => 'admin']);
+        $alice = User::factory()->create();
+        $bob = User::factory()->create();
+
+        Livewire::actingAs($admin)
+            ->test(ChatIndex::class)
+            ->call('openThread', 'direct', $alice->id, $bob->id)
+            ->assertDispatched('open-modal', 'chat-thread')
+            ->call('closeThreadModal')
+            ->assertDispatched('close-modal', 'chat-thread');
+    }
 }

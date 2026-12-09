@@ -1,252 +1,165 @@
 <div>
-    <x-common.page-breadcrumb title="Denúncias" />
+    @php
+        $statusBadges = [
+            'pending' => ['warning', 'Pendente'],
+            'reviewed' => ['info', 'Revisada'],
+            'resolved' => ['success', 'Resolvida'],
+        ];
+    @endphp
 
-    <x-ui.card :padding="false">
-        <!-- Header / Filtros -->
-        <div class="flex flex-col gap-2 px-4 py-4 sm:flex-row sm:items-center sm:justify-between"
-            style="border-bottom: 1px solid var(--border-color);">
-            <div class="flex items-center gap-3">
-                <span class="text-sm" style="color: var(--text-secondary);">Mostrar</span>
-                <div class="relative z-20 bg-transparent">
-                    <div class="relative z-20 w-24">
-                        <x-form.multiple-select wire:model.live="perPage" :multiple="false" :options="[
-                            ['value' => 5, 'label' => '5'],
-                            ['value' => 10, 'label' => '10'],
-                            ['value' => 25, 'label' => '25'],
-                            ['value' => 50, 'label' => '50'],
-                            ['value' => -1, 'label' => 'Todos'],
-                        ]" />
-                    </div>
+    <x-admin.page-header title="Denúncias" :breadcrumbs="[['label' => 'Painel', 'href' => route('dashboard')], ['label' => 'Denúncias']]" />
+
+    <div class="space-y-4">
+        <div class="flex flex-wrap items-end justify-between gap-x-4 gap-y-3">
+            <x-admin.filter-tabs :active="$statusFilter" action="setStatusFilter" :colors="['pending' => 'var(--c-warning-ink)']" :tabs="[
+                '' => ['label' => 'Todas', 'count' => $statusCounts['all']],
+                'pending' => ['label' => 'Pendentes', 'count' => $statusCounts['pending']],
+                'reviewed' => ['label' => 'Revisadas', 'count' => $statusCounts['reviewed']],
+                'resolved' => ['label' => 'Resolvidas', 'count' => $statusCounts['resolved']],
+            ]" />
+
+            <div class="flex w-full flex-wrap items-center gap-3 sm:w-auto">
+                <div class="w-28">
+                    <x-ui.select wire:model.live="perPage" :placeholder="null" aria-label="Itens por página">
+                        @foreach ([5, 10, 25, 50, -1] as $option)
+                            <option value="{{ $option }}" @selected($perPage == $option)>{{ $option === -1 ? 'Todos' : $option }}</option>
+                        @endforeach
+                    </x-ui.select>
                 </div>
-                <span class="text-sm" style="color: var(--text-secondary);">entradas</span>
-            </div>
-
-            <div class="flex flex-col gap-3 sm:flex-row sm:items-center">
-                <div class="relative z-20 w-full sm:w-48">
-                    <x-form.multiple-select wire:model.live="statusFilter" :multiple="false" placeholder="Todas"
-                        :options="[
-                            ['value' => '', 'label' => 'Todas'],
-                            ['value' => 'pending', 'label' => 'Pendentes'],
-                            ['value' => 'reviewed', 'label' => 'Revisadas'],
-                            ['value' => 'resolved', 'label' => 'Resolvidas'],
-                        ]" />
+                <div class="w-full sm:w-72">
+                    <x-ui.search wire:model.live.debounce.300ms="search" placeholder="Buscar denúncias…" label="Buscar denúncias" />
                 </div>
-
-                <form>
-                    <div class="relative">
-                        <span class="absolute -translate-y-1/2 pointer-events-none left-4 top-1/2">
-                            <x-ui.icon name="search" class="w-5 h-5" style="color: var(--text-muted);" />
-                        </span>
-                        <input wire:model.live.debounce.300ms="search" type="text" placeholder="Pesquisar..."
-                            class="h-11 w-full rounded-lg py-2.5 pl-12 pr-4 text-sm focus:outline-hidden focus:ring-3 focus:ring-emerald-500/10 xl:w-[300px]"
-                            style="background-color: var(--bg-input); border: 1px solid var(--border-color); color: var(--text-primary);" />
-                    </div>
-                </form>
             </div>
         </div>
 
-        <!-- Tabela -->
-        <div class="p-4">
-            <x-ui.data-table striped hoverable>
-                <x-slot:header>
-                    <th scope="col" class="px-4 py-3 font-normal text-start">Denunciante</th>
-                    <th scope="col" class="px-4 py-3 font-normal text-start">Denunciado</th>
-                    <th scope="col" class="px-4 py-3 font-normal text-start">Motivo</th>
-                    <th scope="col" class="px-4 py-3 font-normal text-start">Status</th>
-                    <th scope="col" class="px-4 py-3 font-normal text-start">Data</th>
-                    <th scope="col" class="px-4 py-3 font-normal text-start">Ações</th>
-                </x-slot:header>
+        <x-ui.data-table>
+            <x-slot:header>
+                <th>Denunciante</th>
+                <th>Denunciado</th>
+                <th>Motivo</th>
+                <th>Status</th>
+                <th>Data</th>
+                <th class="admin-col-actions">Ações</th>
+            </x-slot:header>
 
-                @forelse ($reports as $report)
-                    <tr wire:key="{{ $report->id }}">
-                        <td class="px-4 py-4 whitespace-nowrap">
-                            <x-ui.text size="sm" variant="strong">
-                                {{ $report->reporter?->name ?? 'Usuário removido' }}
-                            </x-ui.text>
-                        </td>
-                        <td class="px-4 py-4 whitespace-nowrap">
-                            <x-ui.text size="sm">
-                                {{ $this->reportedContentLabel($report) }}
-                            </x-ui.text>
-                        </td>
-                        <td class="px-4 py-4 whitespace-nowrap">
-                            <x-ui.text size="sm">
-                                {{ $report->reason }}
-                            </x-ui.text>
-                        </td>
-                        <td class="px-4 py-4 whitespace-nowrap">
-                            @if ($report->status === 'pending')
-                                <x-ui.badge variant="warning" size="sm">Pendente</x-ui.badge>
-                            @elseif ($report->status === 'reviewed')
-                                <x-ui.badge variant="info" size="sm">Revisada</x-ui.badge>
-                            @else
-                                <x-ui.badge variant="success" size="sm">Resolvida</x-ui.badge>
-                            @endif
-                        </td>
-                        <td class="px-4 py-4 whitespace-nowrap">
-                            <x-ui.text size="sm" variant="muted">
-                                {{ $report->created_at->format('d/m/Y H:i') }}
-                            </x-ui.text>
-                        </td>
-                        <td class="px-4 py-4 text-sm font-medium whitespace-nowrap">
-                            <button type="button" wire:click="view({{ $report->id }})" title="Ver detalhes"
-                                class="inline-flex items-center justify-center rounded-lg p-2 transition-colors hover:bg-[var(--bg-hover)]"
-                                style="color: var(--text-secondary);">
-                                <x-ui.icon name="eye" class="w-5 h-5" />
-                            </button>
-                        </td>
-                    </tr>
-                @empty
-                    <tr>
-                        <td colspan="6" class="p-0">
-                            <x-ui.empty-state title="Nenhuma denúncia encontrada"
-                                description="Não há denúncias para os filtros selecionados." />
-                        </td>
-                    </tr>
-                @endforelse
-            </x-ui.data-table>
-        </div>
+            @forelse ($reports as $report)
+                @php [$badgeVariant, $badgeLabel] = $statusBadges[$report->status] ?? $statusBadges['resolved']; @endphp
+                <tr wire:key="report-{{ $report->id }}">
+                    <td class="font-semibold text-(--text-primary)">{{ $report->reporter?->name ?? 'Usuário removido' }}</td>
+                    <td class="max-w-xs truncate text-(--text-secondary)">{{ $this->reportedContentLabel($report) }}</td>
+                    <td class="max-w-xs truncate text-(--text-secondary)">{{ $report->reason }}</td>
+                    <td><x-ui.badge :variant="$badgeVariant" dot>{{ $badgeLabel }}</x-ui.badge></td>
+                    <td class="num whitespace-nowrap text-(--text-muted)">{{ $report->created_at->format('d/m/Y H:i') }}</td>
+                    <td class="admin-col-actions">
+                        <div class="flex justify-end gap-1.5">
+                            <x-admin.row-button icon="eye" tip="Ver detalhes" wire:click="view({{ $report->id }})" />
+                        </div>
+                    </td>
+                </tr>
+            @empty
+                <tr>
+                    <td colspan="6" class="p-0">
+                        <x-ui.empty-state title="Nenhuma denúncia encontrada" icon="shield-exclamation" description="Nada para os filtros selecionados." />
+                    </td>
+                </tr>
+            @endforelse
 
-        <!-- Paginação -->
-        <div class="px-5 py-4" style="border-top: 1px solid var(--border-color);">
-            <x-ui.pagination :paginator="$reports" />
-        </div>
-    </x-ui.card>
+            <x-slot:footer>
+                @if ($reports->hasPages())
+                    <x-ui.pagination :paginator="$reports" />
+                @else
+                    <span class="num text-xs text-(--text-muted)">{{ number_format($reports->total(), 0, ',', '.') }} {{ $reports->total() === 1 ? 'denúncia' : 'denúncias' }}</span>
+                @endif
+            </x-slot:footer>
+        </x-ui.data-table>
+    </div>
 
-    {{-- View / Moderation Modal --}}
-    @if ($showViewModal && $selectedReport)
-        <div class="fixed inset-0 z-50 flex items-center justify-center backdrop-blur-sm"
-            style="background-color: rgba(0, 0, 0, 0.5);" wire:click="closeViewModal">
-            <div class="w-full max-w-2xl mx-4 max-h-[90vh] overflow-y-auto rounded-2xl shadow-2xl"
-                style="background-color: var(--bg-surface); border: 1px solid var(--border-color);" wire:click.stop>
-                <div class="flex items-center justify-between px-6 py-4"
-                    style="border-bottom: 1px solid var(--border-color);">
-                    <x-ui.heading size="md">Detalhes da Denúncia</x-ui.heading>
-                    <button type="button" wire:click="closeViewModal" title="Fechar"
-                        class="inline-flex items-center justify-center rounded-lg p-2 transition-colors hover:bg-[var(--bg-hover)]"
-                        style="color: var(--text-secondary);">
-                        <x-ui.icon name="x-mark" class="w-5 h-5" />
-                    </button>
-                </div>
-
-                <div class="px-6 py-5 space-y-4">
-                    <div class="grid grid-cols-2 gap-4">
+    {{-- Detalhes e moderação --}}
+    <x-ui.modal name="report-detail" maxWidth="2xl" icon="shield-exclamation" title="Detalhes da denúncia"
+        :subtitle="$selectedReport ? '#'.$selectedReport->id : null">
+        @if ($selectedReport)
+            @php [$badgeVariant, $badgeLabel] = $statusBadges[$selectedReport->status] ?? $statusBadges['resolved']; @endphp
+            <div class="space-y-6">
+                <x-admin.form-section title="Denúncia">
+                    <dl class="grid gap-x-6 gap-y-4 sm:grid-cols-2">
                         <div>
-                            <x-ui.text size="sm" variant="muted">Denunciante</x-ui.text>
-                            <div class="flex items-center gap-2 mt-1">
-                                <x-ui.avatar size="sm" :name="$selectedReport->reporter?->name" />
-                                <x-ui.text variant="strong">
-                                    {{ $selectedReport->reporter?->name ?? 'Usuário removido' }}
-                                </x-ui.text>
+                            <dt class="label-caps !text-[10px] text-(--text-muted)">Denunciante</dt>
+                            <dd class="mt-1.5 flex items-center gap-2 text-[13px] font-semibold text-(--text-primary)">
+                                <x-ui.avatar size="xs" :name="$selectedReport->reporter?->name" />
+                                {{ $selectedReport->reporter?->name ?? 'Usuário removido' }}
+                            </dd>
+                        </div>
+                        <div>
+                            <dt class="label-caps !text-[10px] text-(--text-muted)">Status</dt>
+                            <dd class="mt-1.5"><x-ui.badge :variant="$badgeVariant" dot>{{ $badgeLabel }}</x-ui.badge></dd>
+                        </div>
+                        <div>
+                            <dt class="label-caps !text-[10px] text-(--text-muted)">Denunciado</dt>
+                            <dd class="mt-1.5 text-[13px] font-semibold text-(--text-primary)">{{ $this->reportedContentLabel($selectedReport) }}</dd>
+                        </div>
+                        <div>
+                            <dt class="label-caps !text-[10px] text-(--text-muted)">Data</dt>
+                            <dd class="num mt-1.5 text-[13px] text-(--text-primary)">{{ $selectedReport->created_at->format('d/m/Y H:i') }}</dd>
+                        </div>
+                        <div class="sm:col-span-2">
+                            <dt class="label-caps !text-[10px] text-(--text-muted)">Motivo</dt>
+                            <dd class="mt-1.5 text-[13px] font-semibold text-(--text-primary)">{{ $selectedReport->reason }}</dd>
+                        </div>
+                        @if ($selectedReport->details)
+                            <div class="sm:col-span-2">
+                                <dt class="label-caps !text-[10px] text-(--text-muted)">Detalhes</dt>
+                                <dd class="mt-1.5 whitespace-pre-line text-[13px] text-(--text-secondary)">{{ $selectedReport->details }}</dd>
                             </div>
-                        </div>
-                        <div>
-                            <x-ui.text size="sm" variant="muted">Status</x-ui.text>
-                            <div class="mt-1">
-                                @if ($selectedReport->status === 'pending')
-                                    <x-ui.badge variant="warning" size="sm">Pendente</x-ui.badge>
-                                @elseif ($selectedReport->status === 'reviewed')
-                                    <x-ui.badge variant="info" size="sm">Revisada</x-ui.badge>
-                                @else
-                                    <x-ui.badge variant="success" size="sm">Resolvida</x-ui.badge>
-                                @endif
-                            </div>
-                        </div>
-                    </div>
-
-                    <div>
-                        <x-ui.text size="sm" variant="muted">Denunciado</x-ui.text>
-                        <x-ui.text variant="strong">
-                            {{ $this->reportedContentLabel($selectedReport) }}
-                        </x-ui.text>
-                    </div>
-
-                    <div>
-                        <x-ui.text size="sm" variant="muted">Motivo</x-ui.text>
-                        <x-ui.text variant="strong">{{ $selectedReport->reason }}</x-ui.text>
-                    </div>
-
-                    @if ($selectedReport->details)
-                        <div>
-                            <x-ui.text size="sm" variant="muted">Detalhes</x-ui.text>
-                            <x-ui.text class="whitespace-pre-line">{{ $selectedReport->details }}</x-ui.text>
-                        </div>
-                    @endif
-
-                    <div>
-                        <x-ui.text size="sm" variant="muted">Data</x-ui.text>
-                        <x-ui.text variant="strong">
-                            {{ $selectedReport->created_at->format('d/m/Y H:i') }}
-                        </x-ui.text>
-                    </div>
-
-                    {{-- Conteúdo denunciado --}}
-                    <x-ui.alert variant="warning" title="Conteúdo denunciado">
-                        @if ($selectedReport->reportable_type && $selectedReport->reportable)
-                            @php $reportableType = class_basename($selectedReport->reportable_type); @endphp
-                            @if ($reportableType === 'Post')
-                                <p class="font-medium" style="color: var(--text-primary);">
-                                    {{ $selectedReport->reportable->title }}
-                                </p>
-                                <p class="mt-1 whitespace-pre-line">
-                                    {{ strip_tags((string) $selectedReport->reportable->content) }}
-                                </p>
-                            @elseif ($reportableType === 'Comment')
-                                <p class="whitespace-pre-line">
-                                    {{ $selectedReport->reportable->body }}
-                                </p>
-                            @else
-                                <p>{{ $reportableType }}</p>
-                            @endif
-                        @elseif ($selectedReport->reportable_type)
-                            <p class="italic">Este conteúdo já foi excluído.</p>
-                        @elseif ($selectedReport->reportedMessage)
-                            <p class="whitespace-pre-line">{{ $selectedReport->reportedMessage->content }}</p>
-                        @elseif ($selectedReport->reportedUser)
-                            <p class="font-medium" style="color: var(--text-primary);">
-                                {{ $selectedReport->reportedUser->name }}
-                            </p>
-                            <p class="mt-1">{{ $selectedReport->reportedUser->email }}</p>
-                        @else
-                            <p class="italic">Nenhum conteúdo associado.</p>
                         @endif
-                    </x-ui.alert>
-                </div>
+                    </dl>
+                </x-admin.form-section>
 
-                <div class="flex flex-wrap justify-end gap-3 px-6 py-4"
-                    style="border-top: 1px solid var(--border-color);">
+                {{-- Conteúdo denunciado --}}
+                <x-ui.alert variant="warning" title="Conteúdo denunciado">
+                    @if ($selectedReport->reportable_type && $selectedReport->reportable)
+                        @php $reportableType = class_basename($selectedReport->reportable_type); @endphp
+                        @if ($reportableType === 'Post')
+                            <p class="font-semibold text-(--text-primary)">{{ $selectedReport->reportable->title }}</p>
+                            <p class="mt-1 whitespace-pre-line">{{ strip_tags((string) $selectedReport->reportable->content) }}</p>
+                        @elseif ($reportableType === 'Comment')
+                            <p class="whitespace-pre-line">{{ $selectedReport->reportable->body }}</p>
+                        @else
+                            <p>{{ $reportableType }}</p>
+                        @endif
+                    @elseif ($selectedReport->reportable_type)
+                        <p class="italic">Este conteúdo já foi excluído.</p>
+                    @elseif ($selectedReport->reportedMessage)
+                        <p class="whitespace-pre-line">{{ $selectedReport->reportedMessage->content }}</p>
+                    @elseif ($selectedReport->reportedUser)
+                        <p class="font-semibold text-(--text-primary)">{{ $selectedReport->reportedUser->name }}</p>
+                        <p class="mt-1">{{ $selectedReport->reportedUser->email }}</p>
+                    @else
+                        <p class="italic">Nenhum conteúdo associado.</p>
+                    @endif
+                </x-ui.alert>
+            </div>
+        @endif
+
+        <x-slot:footer>
+            <div class="flex flex-wrap items-center justify-end gap-3">
+                @if ($selectedReport)
                     @if ($selectedReport->reportedUser)
-                        <button type="button" wire:click="banReportedUser({{ $selectedReport->id }})"
-                            wire:confirm="Tem certeza que deseja banir este usuário?"
-                            class="inline-flex items-center justify-center rounded-xl px-4 py-2.5 text-sm font-semibold transition-all hover:opacity-80 focus:outline-none focus:ring-2 focus:ring-red-500/50"
-                            style="background-color: rgba(239, 68, 68, 0.1); color: #f87171; border: 1px solid rgba(239, 68, 68, 0.3);">
-                            Banir usuário
-                        </button>
+                        <x-ui.button size="sm" variant="danger" type="button" icon="no-symbol"
+                            @click="confirmAction('Tem certeza que deseja banir este usuário?', () => $wire.banReportedUser({{ $selectedReport->id }}))">Banir usuário</x-ui.button>
                     @endif
 
                     @if ($selectedReport->reportable)
-                        <button type="button" wire:click="deleteReportable({{ $selectedReport->id }})"
-                            wire:confirm="Tem certeza que deseja excluir o conteúdo denunciado?"
-                            class="inline-flex items-center justify-center rounded-xl px-4 py-2.5 text-sm font-semibold transition-all hover:opacity-80 focus:outline-none focus:ring-2 focus:ring-red-500/50"
-                            style="background-color: rgba(239, 68, 68, 0.1); color: #f87171; border: 1px solid rgba(239, 68, 68, 0.3);">
-                            Excluir conteúdo
-                        </button>
+                        <x-ui.button size="sm" variant="danger" type="button" icon="trash"
+                            @click="confirmAction('Tem certeza que deseja excluir o conteúdo denunciado?', () => $wire.deleteReportable({{ $selectedReport->id }}))">Excluir conteúdo</x-ui.button>
                     @endif
 
                     @if ($selectedReport->status !== 'resolved')
-                        <button type="button" wire:click="markResolved({{ $selectedReport->id }})"
-                            class="inline-flex items-center justify-center rounded-xl bg-gradient-to-r from-emerald-500 to-teal-600 px-4 py-2.5 text-sm font-semibold text-white shadow-lg shadow-emerald-500/20 transition-all hover:from-emerald-400 hover:to-teal-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/50">
-                            Marcar como resolvida
-                        </button>
+                        <x-ui.button size="sm" type="button" icon="check" wire:click="markResolved({{ $selectedReport->id }})">Marcar como resolvida</x-ui.button>
                     @endif
+                @endif
 
-                    <button type="button" wire:click="closeViewModal"
-                        class="inline-flex items-center justify-center rounded-xl px-4 py-2.5 text-sm font-semibold transition-all hover:opacity-80 focus:outline-none focus:ring-2 focus:ring-emerald-500/30"
-                        style="background-color: var(--bg-elevated); color: var(--text-primary); border: 1px solid var(--border-color);">
-                        Fechar
-                    </button>
-                </div>
+                <x-ui.button size="sm" variant="secondary" type="button" @click="open = false">Fechar</x-ui.button>
             </div>
-        </div>
-    @endif
+        </x-slot:footer>
+    </x-ui.modal>
 </div>

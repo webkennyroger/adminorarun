@@ -92,4 +92,35 @@ class SegmentIndexTest extends TestCase
             ->assertSet('showLeaderboardModal', true)
             ->assertSeeInOrder(['Fast Runner', 'Slow Runner']);
     }
+
+    public function test_select_all_matching_selects_every_filtered_segment_and_can_be_cleared()
+    {
+        $user = User::factory()->create();
+        $user->profile()->update(['role' => 'admin']);
+
+        Segment::factory()->count(3)->create(['name' => 'Trilha Norte']);
+        Segment::factory()->create(['name' => 'Subida da Serra']);
+
+        Livewire::actingAs($user)
+            ->test(SegmentIndex::class)
+            ->set('search', 'Trilha')
+            ->call('selectAllMatching')
+            ->assertCount('selected', 3)
+            ->call('clearSelection')
+            ->assertSet('selected', []);
+    }
+
+    public function test_leaderboard_opens_and_closes_the_modal_by_event()
+    {
+        $user = User::factory()->create();
+        $user->profile()->update(['role' => 'admin']);
+        $segment = Segment::factory()->create();
+
+        Livewire::actingAs($user)
+            ->test(SegmentIndex::class)
+            ->call('viewLeaderboard', $segment->id)
+            ->assertDispatched('open-modal', 'segment-leaderboard')
+            ->call('closeLeaderboardModal')
+            ->assertDispatched('close-modal', 'segment-leaderboard');
+    }
 }
