@@ -30,6 +30,9 @@ do painel (administrador).
 Em produção o painel conecta com um papel próprio (`admin_panel`), pelo pooler do Supabase, e não com o
 `postgres`. Localmente usa `postgres` (`127.0.0.1:54322`). O papel ignora a RLS e tem só os GRANTs de que o
 painel precisa (ver migração `admin_panel_role` no repositório do app).
+Por isso o painel lê o e-mail e o último acesso pela view `private.admin_auth_users` (não acessa o schema `auth`)
+e nunca lê `route`/`route_preview` das atividades nem o texto das mensagens. A senha do papel é definida fora do git
+e fica só no `.env.docker` do servidor.
 
 ## Administradores do painel
 
@@ -57,6 +60,10 @@ escreve a senha em log nem na saída. Depois do primeiro acesso, tire `ADMIN_PAS
 | `dashboard` | contagens do Supabase (usuários, ativos em 7 dias, novos em 7/30 dias, atividades, posts, clubes, denúncias abertas) e gráfico de cadastros; se o Supabase não responde, mostra um aviso |
 | `admin.users.index` / `admin.users.show` | usuários do app: busca por nome, apelido e e-mail, filtro por estado da conta, perfil, contagens e últimas denúncias |
 | `admin.audit.index` | auditoria das ações do administrador (`admin_audit_logs`), com filtro por ação e administrador |
+| `admin.reports.index` | denúncias: filtros, detalhe com o snapshot, resolver, descartar, remover conteúdo e suspender autor (nota obrigatória) |
+| `admin.feed.index`, `admin.comments.index`, `admin.stories.index`, `admin.activities.index` | moderação de posts/enquetes, comentários, stories e atividades; remoção apaga a linha e a mídia do Storage |
+| `admin.chat.index` | somente leitura: mensagens denunciadas (snapshot) e contagens; nunca o texto das conversas |
+| `admin.challenges.*`, `admin.categories.*`, `admin.plans.*`, `admin.segments.*`, `admin.clubs.*`, `admin.blocked-terms.*` | catálogo e regras do app |
 
 Suspender e reativar conta mudam `private.account_flags.status` (`banned` e `active`; o banco espelha em
 `auth.users.banned_until` por trigger), exigem um motivo e ficam na auditoria. O painel **não exclui contas**:

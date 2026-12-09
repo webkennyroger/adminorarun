@@ -42,7 +42,7 @@ class AppUser extends SupabaseModel
     public function scopeWithAccount(Builder $query): Builder
     {
         return $query
-            ->join('auth.users as u', 'u.id', '=', 'profiles.id')
+            ->join('private.admin_auth_users as u', 'u.id', '=', 'profiles.id')
             ->leftJoin('private.account_flags as f', 'f.user_id', '=', 'profiles.id')
             ->select([
                 'profiles.*',

@@ -42,7 +42,7 @@ class Overview extends Component
 
         $this->stats = [
             'users' => $db->table('profiles')->count(),
-            'active_7d' => $db->table('auth.users')->where('last_sign_in_at', '>=', $now->copy()->subDays(7))->count(),
+            'active_7d' => $db->table('private.admin_auth_users')->where('last_sign_in_at', '>=', $now->copy()->subDays(7))->count(),
             'new_7d' => $db->table('profiles')->where('created_at', '>=', $now->copy()->subDays(7))->count(),
             'new_30d' => $db->table('profiles')->where('created_at', '>=', $now->copy()->subDays(30))->count(),
             'activities' => $db->table('activities')->count(),
