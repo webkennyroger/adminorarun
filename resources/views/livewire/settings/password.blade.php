@@ -40,39 +40,40 @@ new class extends Component {
     @include('partials.settings-heading')
 
     <x-settings.layout :heading="__('Update password')" :subheading="__('Ensure your account is using a long, random password to stay secure')">
-        <form method="POST" wire:submit="updatePassword" class="mt-6 space-y-6">
-            <flux:input
+        <form method="POST" wire:submit="updatePassword" class="space-y-5">
+            <x-ui.input
                 wire:model="current_password"
                 :label="__('Current password')"
+                :error="$errors->first('current_password')"
                 type="password"
                 required
                 autocomplete="current-password"
             />
-            <flux:input
+            <x-ui.input
                 wire:model="password"
                 :label="__('New password')"
+                :error="$errors->first('password')"
                 type="password"
                 required
                 autocomplete="new-password"
             />
-            <flux:input
+            <x-ui.input
                 wire:model="password_confirmation"
                 :label="__('Confirm Password')"
+                :error="$errors->first('password_confirmation')"
                 type="password"
                 required
                 autocomplete="new-password"
             />
 
-            <div class="flex items-center gap-4">
-                <div class="flex items-center justify-end">
-                    <flux:button variant="primary" type="submit" class="w-full" data-test="update-password-button">
-                        {{ __('Save') }}
-                    </flux:button>
-                </div>
-
-                <x-action-message class="me-3" on="password-updated">
+            <div class="flex items-center justify-end gap-4">
+                <x-action-message class="text-(--c-success-ink)" on="password-updated">
                     {{ __('Saved.') }}
                 </x-action-message>
+
+                <x-ui.button type="submit" icon="check" data-test="update-password-button">
+                    {{ __('Save') }}
+                </x-ui.button>
             </div>
         </form>
     </x-settings.layout>

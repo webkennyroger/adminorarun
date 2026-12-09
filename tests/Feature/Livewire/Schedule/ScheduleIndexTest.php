@@ -119,8 +119,17 @@ class ScheduleIndexTest extends TestCase
 
         $html = Livewire::actingAs($admin)->test(ScheduleIndex::class)->html();
 
-        foreach (['id="event-photo"', 'id="confirmDeleteModal"', 'class="cancel-delete-btn', 'class="confirm-delete-btn'] as $needle) {
+        foreach (['id="event-photo"', 'id="confirmDeleteModal"'] as $needle) {
             $this->assertStringContainsString($needle, $html, "Missing DOM hook [$needle] required by calendar-init.js");
+        }
+
+        // As classes dos botões vêm junto das classes de x-ui.button (class="btn ... hook"), então a checagem é por classe.
+        foreach (['cancel-delete-btn', 'confirm-delete-btn', 'btn-add-event', 'btn-update-event', 'btn-delete-event', 'btn-edit-from-view', 'btn-delete-event-view', 'btn-create-main', 'modal-close-btn', 'view-modal-close-btn'] as $class) {
+            $this->assertMatchesRegularExpression('/class="[^"]*\b'.preg_quote($class, '/').'\b[^"]*"/', $html, "Missing class hook [$class] required by calendar-init.js");
+        }
+
+        foreach (['event-title', 'event-description', 'event-start-date', 'event-time', 'eventModalLabel', 'eventModal', 'viewEventModal', 'view-event-title', 'view-event-date', 'view-event-description-container', 'view-event-description'] as $id) {
+            $this->assertStringContainsString('id="'.$id.'"', $html, "Missing id hook [$id] required by calendar-init.js");
         }
     }
 

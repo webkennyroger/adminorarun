@@ -23,7 +23,7 @@ export function calendarInit() {
     const calendarEl = document.querySelector("#calendar");
 
     const calendarHeaderToolbar = {
-      left: "prev,next addEventButton",
+      left: "prev,next today",
       center: "title",
       right: "dayGridMonth,timeGridWeek,timeGridDay",
     };
@@ -275,24 +275,23 @@ export function calendarInit() {
       select: calendarSelect,
       eventClick: calendarEventClick,
       displayEventTime: false,
-      customButtons: {
-        addEventButton: {
-          text: "Adicionar Evento +",
-          click: calendarAddEvent,
-        },
-      },
       eventContent(eventInfo) {
         const colorClass = `fc-bg-${eventInfo.event.extendedProps.calendar.toLowerCase()}`;
+        const title = document.createElement("div");
+        title.textContent = eventInfo.event.title;
         return {
           html: `
-            <div class="event-fc-color flex items-center fc-event-main ${colorClass} p-1.5 rounded-md cursor-pointer hover:opacity-90 transition-opacity w-full overflow-hidden">
-                <div class="fc-daygrid-event-dot !border-0 !m-0 !mr-2"></div>
-                <div class="fc-event-title truncate font-medium text-xs text-white" style="color: #ffffff !important;">${eventInfo.event.title}</div>
+            <div class="event-fc-color flex items-center fc-event-main ${colorClass} cursor-pointer hover:opacity-80 transition-opacity w-full overflow-hidden">
+                <div class="fc-daygrid-event-dot"></div>
+                <div class="fc-event-title truncate">${title.innerHTML}</div>
             </div>
           `,
         };
       },
     });
+
+    // Botão "Novo evento" do cabeçalho da página
+    document.querySelector(".btn-create-main")?.addEventListener("click", calendarAddEvent);
 
     // Removed handleCalendarClicks listener as logic is now in eventClick or direct button listeners
     // document.addEventListener("click", handleCalendarClicks);

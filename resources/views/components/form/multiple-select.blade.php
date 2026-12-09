@@ -9,7 +9,7 @@
 
 <div class="relative w-full">
     @if($label)
-        <label @if($id) for="{{ $id }}" @endif class="mb-1.5 block text-sm font-medium text-zinc-700 dark:text-zinc-400">
+        <label @if($id) for="{{ $id }}" @endif class="label-caps mb-1.5 block text-(--text-secondary)">
             {{ $label }}
         </label>
     @endif
@@ -78,17 +78,17 @@
     
         <!-- Trigger -->
         <div @click="open = !open"
-            class="shadow-theme-xs flex min-h-[44px] w-full cursor-pointer items-center justify-between gap-2 rounded-lg border border-zinc-300 bg-white px-3 py-2 transition dark:border-zinc-700 dark:bg-zinc-900">
+            class="field-control flex min-h-10 cursor-pointer items-center justify-between gap-2">
             
             <div class="flex flex-1 flex-wrap items-center gap-2">
                 <!-- Multiple Mode: Tags -->
                 <template x-if="multiple && Array.isArray(selected) && selected.length > 0">
                     <div class="flex flex-wrap gap-2">
                         <template x-for="value in selected" :key="value">
-                            <div class="group flex items-center justify-center rounded-full border-[0.7px] border-transparent bg-zinc-100 py-0.5 px-2 text-sm text-zinc-800 dark:bg-zinc-800 dark:text-white/90">
+                            <div class="group flex items-center justify-center border border-(--border-color) bg-(--bg-elevated) px-2 py-0.5 text-xs text-(--text-primary)">
                                 <span x-text="options.find(o => o.value == value)?.label || value"></span>
                                 <button type="button" @click.stop="removeSelection(value)"
-                                    class="ml-1 text-zinc-500 hover:text-zinc-700 dark:text-zinc-400 dark:hover:text-zinc-300">
+                                    class="ml-1 text-(--text-muted) hover:text-(--text-primary)">
                                     <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
                                 </button>
                             </div>
@@ -98,19 +98,19 @@
 
                 <!-- Single Mode: Text -->
                 <template x-if="!multiple && selected">
-                    <span class="text-sm text-zinc-800 dark:text-zinc-200" x-text="selectedLabel"></span>
+                    <span class="text-[13px] text-(--text-primary)" x-text="selectedLabel"></span>
                 </template>
 
                 <!-- Placeholder -->
                 <span x-show="(multiple && (!selected || selected.length === 0)) || (!multiple && !selected)" 
-                      class="text-sm text-zinc-500 dark:text-zinc-400">
+                      class="text-[13px] text-(--text-muted)">
                     {{ $placeholder }}
                 </span>
             </div>
 
             <!-- Arrow -->
             <div class="flex items-center">
-                <svg class="h-5 w-5 text-zinc-500 transition-transform dark:text-zinc-400"
+                <svg class="size-4 text-(--text-muted) transition-transform"
                     :class="open ? 'rotate-180' : ''" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" />
                 </svg>
@@ -125,25 +125,26 @@
             x-transition:leave="transition ease-in duration-75"
             x-transition:leave-start="opacity-100 scale-100"
             x-transition:leave-end="opacity-0 scale-95"
-            class="absolute z-50 mt-1 w-full overflow-hidden rounded-lg border border-zinc-200 bg-white shadow-lg dark:border-zinc-700 dark:bg-zinc-900"
-            style="display: none;">
+            class="absolute z-50 mt-1 w-full overflow-hidden border border-(--border-strong) bg-(--bg-panel)"
+            style="box-shadow: var(--overlay-shadow);"
+            x-cloak>
             
             <div class="max-h-60 overflow-y-auto">
                 <template x-for="option in options" :key="option.value">
                     <div @click="toggleOption(option.value)"
-                        class="cursor-pointer border-b border-zinc-100 px-4 py-2.5 text-sm transition last:border-b-0 hover:bg-zinc-50 dark:border-zinc-800 dark:hover:bg-zinc-800/50"
-                        :class="isSelected(option.value) ? 'bg-zinc-50 dark:bg-zinc-800/50' : ''">
+                        class="cursor-pointer border-b border-(--border-subtle) px-4 py-2.5 text-[13px] transition last:border-b-0 hover:bg-(--bg-hover)"
+                        :class="isSelected(option.value) ? 'bg-(--accent-blue-soft)' : ''">
                         <div class="flex items-center justify-between">
-                            <span class="text-zinc-800 dark:text-zinc-200" x-text="option.label"></span>
+                            <span class="text-(--text-primary)" x-text="option.label"></span>
                             <template x-if="isSelected(option.value)">
-                                <svg class="w-4 h-4 text-brand-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <svg class="size-4 text-(--accent-blue)" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path>
                                 </svg>
                             </template>
                         </div>
                     </div>
                 </template>
-                <div x-show="options.length === 0" class="px-4 py-3 text-sm text-zinc-500 dark:text-zinc-400 text-center">
+                <div x-show="options.length === 0" class="px-4 py-3 text-center text-xs text-(--text-muted)">
                     Nenhuma opção encontrada.
                 </div>
             </div>
