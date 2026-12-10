@@ -48,7 +48,7 @@
     "src": "node_modules/@fontsource/chakra-petch/files/chakra-petch-latin-700-italic.woff2"
   },
   "resources/css/app.css": {
-    "file": "assets/app-DoGVP1CE.css",
+    "file": "assets/app-DBhq3Bpy.css",
     "name": "app",
     "names": [
       "app.css"
@@ -71,12 +71,11 @@
     ]
   },
   "resources/js/app.js": {
-    "file": "assets/app-0-0Oznez.js",
+    "file": "assets/app-BClEbkGh.js",
     "name": "app",
     "src": "resources/js/app.js",
     "isEntry": true,
     "dynamicImports": [
-      "resources/js/components/goals-chart.js",
       "resources/js/components/calendar-init.js",
       "resources/js/components/quill-editor.js"
     ],
@@ -85,19 +84,13 @@
     ]
   },
   "resources/js/components/calendar-init.js": {
-    "file": "assets/calendar-init-D-8m6hqG.js",
+    "file": "assets/calendar-init-BhErpu1m.js",
     "name": "calendar-init",
     "src": "resources/js/components/calendar-init.js",
     "isDynamicEntry": true,
     "imports": [
       "resources/js/app.js"
     ]
-  },
-  "resources/js/components/goals-chart.js": {
-    "file": "assets/goals-chart-C17Lb1JI.js",
-    "name": "goals-chart",
-    "src": "resources/js/components/goals-chart.js",
-    "isDynamicEntry": true
   },
   "resources/js/components/quill-editor.js": {
     "file": "assets/quill-editor-BKZUTZMR.js",

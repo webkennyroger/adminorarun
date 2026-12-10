@@ -307,9 +307,6 @@ const Portuguese = {
 flatpickr.localize(Portuguese);
 
 document.addEventListener("DOMContentLoaded", () => {
-    if (document.querySelector("#goalChart")) {
-        import("./components/goals-chart").then((m) => m.initGoalChart());
-    }
     if (document.querySelector("#calendar")) {
         import("./components/calendar-init").then((m) => m.calendarInit());
     }
