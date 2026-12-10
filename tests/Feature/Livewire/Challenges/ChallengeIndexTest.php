@@ -168,6 +168,35 @@ class ChallengeIndexTest extends TestCase
             ->assertForbidden();
     }
 
+    public function test_description_is_sanitized_when_saved_and_when_shown()
+    {
+        Notification::fake();
+        $admin = $this->admin();
+        $category = Category::factory()->create();
+
+        Livewire::actingAs($admin)
+            ->test(ChallengeIndex::class)
+            ->set('title', 'Desafio Seguro')
+            ->set('description', '<p>Oi <strong>time</strong></p><script>alert(1)</script><img src=x onerror=alert(1)>')
+            ->set('start_date', now()->format('Y-m-d'))
+            ->set('end_date', now()->addDays(10)->format('Y-m-d'))
+            ->set('goal_km', 10)
+            ->set('category_id', $category->id)
+            ->call('save');
+
+        $challenge = Challenge::where('title', 'Desafio Seguro')->firstOrFail();
+        $this->assertSame('<p>Oi <strong>time</strong></p>', $challenge->description);
+
+        // Descrição antiga gravada sem limpeza também sai limpa na tela de detalhes.
+        $challenge->forceFill(['description' => '<p>Antigo</p><script>alert(1)</script>'])->save();
+
+        Livewire::actingAs($admin)
+            ->test(ChallengeIndex::class)
+            ->call('view', $challenge->id)
+            ->assertSeeHtml('<p>Antigo</p>')
+            ->assertDontSeeHtml('<script>alert(1)</script>');
+    }
+
     public function test_create_and_edit_open_the_form_modal_in_the_browser()
     {
         $admin = $this->admin();

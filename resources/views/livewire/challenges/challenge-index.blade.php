@@ -155,7 +155,7 @@
                     </div>
                     <div class="sm:col-span-2">
                         <dt class="label-caps text-(--text-muted)">Descrição</dt>
-                        <dd class="mt-1 text-[13px] leading-relaxed text-(--text-primary) [&_a]:text-(--accent-blue) [&_ol]:list-decimal [&_ol]:pl-5 [&_p]:mb-2 [&_ul]:list-disc [&_ul]:pl-5">{!! $selectedChallenge->description !!}</dd>
+                        <dd class="mt-1 text-[13px] leading-relaxed text-(--text-primary) [&_a]:text-(--accent-blue) [&_ol]:list-decimal [&_ol]:pl-5 [&_p]:mb-2 [&_ul]:list-disc [&_ul]:pl-5">{!! \App\Support\HtmlSanitizer::clean($selectedChallenge->description) !!}</dd>
                     </div>
                 </dl>
             </div>

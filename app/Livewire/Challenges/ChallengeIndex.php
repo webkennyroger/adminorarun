@@ -5,6 +5,7 @@ namespace App\Livewire\Challenges;
 use App\Models\Category;
 use App\Models\Challenge;
 use App\Notifications\ChallengeCreated;
+use App\Support\HtmlSanitizer;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Livewire\Component;
 use Livewire\WithFileUploads;
@@ -190,7 +191,7 @@ class ChallengeIndex extends Component
 
         $data = [
             'title' => $this->title,
-            'description' => $this->description,
+            'description' => HtmlSanitizer::clean($this->description),
             'start_date' => $this->start_date,
             'end_date' => $this->end_date,
             'goal_km' => $this->goal_km,
@@ -269,7 +270,7 @@ class ChallengeIndex extends Component
 
         $data = [
             'title' => $this->title,
-            'description' => $this->description,
+            'description' => HtmlSanitizer::clean($this->description),
             'start_date' => $this->start_date,
             'end_date' => $this->end_date,
             'goal_km' => $this->goal_km,
