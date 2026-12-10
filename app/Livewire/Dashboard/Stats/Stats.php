@@ -3,7 +3,6 @@
 namespace App\Livewire\Dashboard\Stats;
 
 use App\Models\Activity;
-use App\Models\Message;
 use App\Models\Report;
 use App\Models\Support;
 use App\Models\User;
@@ -27,8 +26,6 @@ class Stats extends Component
 
     public $openTickets;
 
-    public $unreadMessages;
-
     public function mount()
     {
         $week = now()->subDays(7);
@@ -51,7 +48,6 @@ class Stats extends Component
 
         $this->pendingReports = Report::where('status', 'pending')->count();
         $this->openTickets = Support::whereIn('status', ['pending', 'open'])->count();
-        $this->unreadMessages = Message::where('receiver_id', auth()->id())->whereNull('read_at')->count();
     }
 
     public function render()

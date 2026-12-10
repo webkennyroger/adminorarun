@@ -5,7 +5,6 @@ use App\Http\Controllers\BillingController;
 use App\Livewire\Admin\UiShowcase;
 use App\Livewire\Categories\CategoryIndex;
 use App\Livewire\Challenges\ChallengeIndex;
-use App\Livewire\Chat\ChatIndex;
 use App\Livewire\Clubs\ClubIndex;
 use App\Livewire\Goals\GoalIndex;
 use App\Livewire\Plans\PlanIndex;
@@ -128,7 +127,6 @@ Route::middleware(['auth', 'check.admin.or.manager'])->group(function () {
 
     // Sincronização com o app — comunidade e moderação (Admin)
     Route::get('/admin/clubs', ClubIndex::class)->name('admin.clubs.index');
-    Route::get('/admin/chat', ChatIndex::class)->name('admin.chat.index');
     Route::get('/admin/segments', SegmentIndex::class)->name('admin.segments.index');
     Route::get('/admin/reports', ReportIndex::class)->name('admin.reports.index');
 

@@ -2,7 +2,6 @@
 
 namespace App\Helpers;
 
-use App\Models\Message;
 use App\Models\Report;
 use App\Models\User;
 use Illuminate\Support\Facades\Gate;
@@ -103,7 +102,6 @@ class SidebarMenu
     protected static function badge(?string $key, User $user): int
     {
         return match ($key) {
-            'chat' => Message::where('receiver_id', $user->id)->whereNull('read_at')->count(),
             'reports' => Report::where('status', 'pending')->count(),
             default => 0,
         };

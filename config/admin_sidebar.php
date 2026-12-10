@@ -10,7 +10,7 @@
  *   - icon    nome de um x-ui.icon (Heroicons)
  *   - route   nome da rota aberta pelo item
  *   - also    (opcional) padrões de rota que também deixam o item ativo (ex.: 'users.*')
- *   - badge   (opcional) 'chat' (mensagens não lidas) ou 'reports' (denúncias pendentes)
+ *   - badge   (opcional) 'reports' (denúncias pendentes)
  *   - can     (opcional) Gate(s) que o usuário precisa passar; array = todos precisam passar
  *   - cannot  (opcional) Gate que o usuário NÃO pode passar (ex.: itens só para quem não é da equipe)
  * Sem "can"/"cannot" o item aparece para qualquer usuário autenticado. Grupo sem itens visíveis some.
@@ -46,7 +46,6 @@ return [
         'icon' => 'chat-bubble-left-right',
         'defaultOpen' => true,
         'items' => [
-            ['label' => 'Chat', 'icon' => 'chat-bubble-left-right', 'route' => 'admin.chat.index', 'badge' => 'chat', 'can' => 'access-admin-panel'],
             ['label' => 'Denúncias', 'icon' => 'shield-exclamation', 'route' => 'admin.reports.index', 'badge' => 'reports', 'can' => 'access-admin-panel'],
             ['label' => 'Suporte', 'icon' => 'lifebuoy', 'route' => 'support.list', 'also' => ['support.*'], 'can' => 'access-admin-panel'],
             ['label' => 'Calendário', 'icon' => 'calendar-days', 'route' => 'schedule.index', 'can' => 'access-admin-panel'],

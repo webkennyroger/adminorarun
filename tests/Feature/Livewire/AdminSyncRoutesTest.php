@@ -20,7 +20,6 @@ class AdminSyncRoutesTest extends TestCase
     {
         return [
             'clubs' => ['admin.clubs.index'],
-            'chat' => ['admin.chat.index'],
             'segments' => ['admin.segments.index'],
             'reports' => ['admin.reports.index'],
         ];

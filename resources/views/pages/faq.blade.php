@@ -9,7 +9,7 @@
                     Este é o painel administrativo do Ora Run, construído com Laravel e Livewire.
                 </x-ui.accordion-item>
                 <x-ui.accordion-item heading="Como falo com o suporte?">
-                    Pelo chat do painel ou abrindo um ticket em Suporte.
+                    Abrindo um ticket em Suporte.
                 </x-ui.accordion-item>
             </x-ui.accordion>
         </div>
