@@ -10,8 +10,6 @@
 
         <livewire:profile.social-media-card />
 
-        <livewire:profile.password-card />
-
         <x-ui.card>
             <livewire:profile.delete-user-form />
         </x-ui.card>

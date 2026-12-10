@@ -5,11 +5,9 @@ namespace Tests\Feature\Livewire\Profile;
 use App\Livewire\Profile\AddressCard;
 use App\Livewire\Profile\DeleteUserForm;
 use App\Livewire\Profile\HeaderCard;
-use App\Livewire\Profile\PasswordCard;
 use App\Livewire\Profile\PersonalInfoCard;
 use App\Livewire\Profile\SocialMediaCard;
 use App\Livewire\Profile\TwoFactor\RecoveryCodes;
-use App\Livewire\Profile\TwoFactorCard;
 use App\Livewire\Profile\UserProfileEdit;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -157,37 +155,6 @@ class ProfileCardsTest extends TestCase
         ]);
     }
 
-    public function test_password_card_renders_and_updates_password()
-    {
-        $admin = $this->admin();
-        $admin->forceFill(['password' => Hash::make('old-password')])->save();
-
-        Livewire::actingAs($admin)
-            ->test(PasswordCard::class)
-            ->assertOk()
-            ->set('current_password', 'old-password')
-            ->set('password', 'new-strong-password')
-            ->set('password_confirmation', 'new-strong-password')
-            ->call('updatePassword')
-            ->assertHasNoErrors();
-
-        $this->assertTrue(Hash::check('new-strong-password', $admin->refresh()->password));
-    }
-
-    public function test_password_card_rejects_wrong_current_password()
-    {
-        $admin = $this->admin();
-        $admin->forceFill(['password' => Hash::make('old-password')])->save();
-
-        Livewire::actingAs($admin)
-            ->test(PasswordCard::class)
-            ->set('current_password', 'wrong-password')
-            ->set('password', 'new-strong-password')
-            ->set('password_confirmation', 'new-strong-password')
-            ->call('updatePassword')
-            ->assertHasErrors('current_password');
-    }
-
     public function test_delete_user_form_renders_and_deletes_account_with_correct_password()
     {
         $admin = $this->admin();
@@ -214,15 +181,6 @@ class ProfileCardsTest extends TestCase
             ->assertHasErrors('password');
 
         $this->assertDatabaseHas('users', ['id' => $admin->id]);
-    }
-
-    public function test_two_factor_card_renders_ok_when_reached_through_password_card_modal()
-    {
-        $admin = $this->admin();
-
-        Livewire::actingAs($admin)
-            ->test(TwoFactorCard::class)
-            ->assertOk();
     }
 
     public function test_recovery_codes_component_renders_ok()
