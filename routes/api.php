@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Api\ActivityController;
+use App\Http\Controllers\Api\ActivityImportController;
 use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\ClientErrorController;
 use App\Http\Controllers\Api\ClubController;
@@ -105,6 +106,7 @@ Route::middleware(['auth:sanctum', 'active', 'throttle:api'])->group(function ()
     Route::get('/activities', [ActivityController::class, 'index']);
     Route::post('/activities', [ActivityController::class, 'store'])->middleware('throttle:api-write');
     Route::post('/activities/upload', [ActivityController::class, 'upload'])->middleware('throttle:api-upload');
+    Route::post('/activities/import', [ActivityImportController::class, 'store'])->middleware('throttle:api-upload');
     Route::get('/activities/history', [ActivityController::class, 'history']);
     Route::put('/activities/{id}', [ActivityController::class, 'update'])->middleware('throttle:api-write');
     Route::delete('/activities/{id}', [ActivityController::class, 'destroy'])->middleware('throttle:api-write');
