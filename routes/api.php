@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Api\ActivityController;
+use App\Http\Controllers\Api\ActivityImportController;
 use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\ClubController;
 use App\Http\Controllers\Api\CommentController;
@@ -98,6 +99,7 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::post('/activities', [ActivityController::class, 'store']);
     Route::post('/activities/sync', [ActivityController::class, 'sync']);
     Route::post('/activities/upload', [ActivityController::class, 'upload']);
+    Route::post('/activities/import', [ActivityImportController::class, 'store']);
     Route::get('/activities/history', [ActivityController::class, 'history']);
     Route::get('/activities/{id}', [ActivityController::class, 'show']);
     Route::put('/activities/{id}', [ActivityController::class, 'update']);
