@@ -1,0 +1,72 @@
+<?php
+
+use App\Models\User;
+
+dataset('legal pages', [
+    'termos' => ['terms.show', '/terms', 'Termos de Uso', ['O que é o Ora Run', 'Condutas proibidas', 'Lei aplicável e foro']],
+    'privacidade' => ['policy.show', '/policy', 'Política de Privacidade', ['Localização (GPS)', 'LGPD', 'Seus direitos', 'Crianças e adolescentes']],
+    'exclusão' => ['account-deletion.show', '/account-deletion', 'Exclusão de conta', ['Como pedir a exclusão', 'O que é apagado', 'Prazo']],
+]);
+
+beforeEach(function () {
+    config([
+        'legal.company_name' => null,
+        'legal.company_document' => null,
+        'legal.company_address' => null,
+        'legal.contact_email' => null,
+        'legal.dpo_name' => null,
+    ]);
+});
+
+test('legal pages are public and show their key sections', function (string $route, string $path, string $title, array $sections) {
+    expect(route($route, absolute: false))->toBe($path);
+
+    $response = $this->get($path)->assertOk()->assertSee($title)->assertSee('Última atualização: 11/12/2026');
+
+    foreach ($sections as $section) {
+        $response->assertSee($section);
+    }
+})->with('legal pages');
+
+test('legal pages do not redirect a logged in non-admin user', function () {
+    $this->actingAs(User::factory()->create())->get('/terms')->assertOk();
+});
+
+test('the contact section only appears when the contact e-mail is configured', function (string $route) {
+    $this->get(route($route))->assertDontSee('id="contato"', false)->assertDontSee('mailto:contato@exemplo.test', false);
+
+    config(['legal.contact_email' => 'contato@exemplo.test']);
+
+    $this->get(route($route))->assertOk()->assertSee('contato@exemplo.test');
+})->with(['terms.show', 'policy.show', 'account-deletion.show']);
+
+test('company details are optional and only appear when configured', function () {
+    config(['legal.contact_email' => 'contato@exemplo.test']);
+
+    $this->get(route('policy.show'))
+        ->assertDontSee('CNPJ:')
+        ->assertDontSee('Endereço:')
+        ->assertDontSee('Responsável:')
+        ->assertDontSee('Encarregado pelo tratamento de dados:');
+
+    config([
+        'legal.company_name' => 'Empresa Exemplo Ltda',
+        'legal.company_document' => '00.000.000/0001-00',
+        'legal.company_address' => 'Rua Exemplo, 1',
+        'legal.dpo_name' => 'Fulana de Tal',
+    ]);
+
+    $this->get(route('policy.show'))
+        ->assertSee('Empresa Exemplo Ltda')
+        ->assertSee('CNPJ:')
+        ->assertSee('00.000.000/0001-00')
+        ->assertSee('Rua Exemplo, 1')
+        ->assertSee('Fulana de Tal');
+});
+
+test('legal pages carry no placeholder text', function (string $route) {
+    $this->get(route($route))
+        ->assertDontSee('em construção', false)
+        ->assertDontSee('Conteúdo em construção')
+        ->assertDontSee('[preencher');
+})->with(['terms.show', 'policy.show', 'account-deletion.show']);

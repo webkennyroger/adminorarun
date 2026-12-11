@@ -28,6 +28,12 @@ Route::get('/', function () {
     return auth()->check() ? redirect()->route('dashboard') : redirect()->route('login');
 });
 
+// Páginas legais públicas (sem login): exigidas pelas lojas de aplicativos e abertas pelo app.
+// Textos em resources/views/pages; dados opcionais da empresa em config/legal.php.
+Route::view('/terms', 'pages.terms')->name('terms.show');
+Route::view('/policy', 'pages.policy')->name('policy.show');
+Route::view('/account-deletion', 'pages.account-deletion')->name('account-deletion.show');
+
 // Rota de Autenticação Google (Socialite / Web)
 Route::get('/auth/google/redirect', function () {
     return Socialite::driver('google')
@@ -204,10 +210,6 @@ Route::middleware(['auth', 'check.admin.or.manager'])->group(function () {
 
     // Rotas de faq
     Route::view('/faq', 'pages.faq')->name('faq');
-
-    // Rotas de Termos e Privacidade
-    Route::view('/terms', 'pages.terms')->name('terms.show');
-    Route::view('/policy', 'pages.policy')->name('policy.show');
 
     // Rotas de coming
     Route::view('/coming', 'pages.coming-soon')->name('coming');
