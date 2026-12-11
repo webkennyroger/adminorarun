@@ -40,6 +40,7 @@ Route::get('/app-version', function () {
 Route::middleware('auth:sanctum')->group(function () {
     Route::post('/logout', [AuthController::class, 'logout']);
     Route::put('/user/password', [PasswordResetController::class, 'update']);
+    Route::delete('/user', [AuthController::class, 'deleteAccount']);
 
     Route::get('/user', function (Request $request) {
         $user = $request->user();

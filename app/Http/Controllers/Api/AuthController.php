@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Actions\Users\DeleteUserAccount;
 use App\Http\Controllers\Controller;
 use App\Models\User;
 use Illuminate\Http\Request;
@@ -11,6 +12,7 @@ use Illuminate\Support\Facades\Http;
 use Illuminate\Validation\ValidationException;
 use Laravel\Socialite\Facades\Socialite;
 use Laravel\Socialite\Two\GoogleProvider;
+use Stripe\Exception\ApiErrorException;
 
 class AuthController extends Controller
 {
@@ -184,5 +186,53 @@ class AuthController extends Controller
         $request->user()->currentAccessToken()->delete();
 
         return response()->json(['message' => 'Logged out successfully']);
+    }
+
+    /**
+     * Exclui a conta do usuário autenticado e os arquivos que ele enviou.
+     *
+     * Confirmação: conta com senha própria envia `password`; conta criada pelo Google (tem `google_id` e a senha
+     * é um valor aleatório que o usuário nunca viu) pode enviar, no lugar, o `email` da conta digitado.
+     * Admin e manager não podem se excluir por aqui, para não derrubar o acesso ao painel.
+     */
+    public function deleteAccount(Request $request, DeleteUserAccount $deleteUserAccount)
+    {
+        $user = $request->user();
+
+        if ($user->isAdmin() || $user->isManager()) {
+            return response()->json([
+                'message' => 'Contas de administrador ou gerente não podem ser excluídas pelo aplicativo. Fale com a administração.',
+            ], 403);
+        }
+
+        $request->validate([
+            'password' => 'nullable|string',
+            'email' => 'nullable|string',
+        ]);
+
+        $passwordOk = $request->filled('password') && Hash::check($request->input('password'), $user->password);
+        $emailOk = $user->google_id
+            && $request->filled('email')
+            && strtolower(trim($request->input('email'))) === strtolower(trim($user->email));
+
+        if (! $passwordOk && ! $emailOk) {
+            $field = $user->google_id ? 'email' : 'password';
+
+            throw ValidationException::withMessages([
+                $field => [$user->google_id ? 'O e-mail informado não é o da conta.' : 'A senha informada está incorreta.'],
+            ]);
+        }
+
+        try {
+            $deleteUserAccount->execute($user);
+        } catch (ApiErrorException $e) {
+            \Log::error('Account deletion: could not cancel the subscription', ['user_id' => $user->id, 'error' => $e->getMessage()]);
+
+            return response()->json([
+                'message' => 'Não foi possível cancelar a assinatura agora. Tente novamente em instantes.',
+            ], 502);
+        }
+
+        return response()->json(['message' => 'Conta excluída com sucesso']);
     }
 }
