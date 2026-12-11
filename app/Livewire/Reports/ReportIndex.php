@@ -147,15 +147,13 @@ class ReportIndex extends Component
     }
 
     /**
-     * Bane o usuário denunciado (profile.status = banned) e resolve a denúncia.
+     * Bane o usuário denunciado (profile.status = banned, tokens revogados) e resolve a denúncia.
      */
     public function banReportedUser($id)
     {
         $report = Report::with('reportedUser.profile')->findOrFail($id);
 
-        if ($report->reportedUser && $report->reportedUser->profile) {
-            $report->reportedUser->profile->update(['status' => 'banned']);
-        }
+        $report->reportedUser?->suspend();
 
         $report->update(['status' => 'resolved']);
 

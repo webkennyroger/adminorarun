@@ -37,7 +37,7 @@ Route::get('/app-version', function () {
     ]);
 });
 
-Route::middleware('auth:sanctum')->group(function () {
+Route::middleware(['auth:sanctum', 'active'])->group(function () {
     Route::post('/logout', [AuthController::class, 'logout']);
     Route::put('/user/password', [PasswordResetController::class, 'update']);
     Route::delete('/user', [AuthController::class, 'deleteAccount']);

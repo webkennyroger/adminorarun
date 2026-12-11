@@ -6,12 +6,9 @@ use App\Actions\Users\DeleteUserAccount;
 use App\Http\Controllers\Controller;
 use App\Models\User;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Validation\ValidationException;
-use Laravel\Socialite\Facades\Socialite;
-use Laravel\Socialite\Two\GoogleProvider;
 use Stripe\Exception\ApiErrorException;
 
 class AuthController extends Controller
@@ -23,6 +20,12 @@ class AuthController extends Controller
             'email' => 'required|string|email|max:255|unique:users',
             'password' => 'required|string|min:8|confirmed',
         ]);
+
+        if (User::isSuperAdminEmail($request->email)) {
+            throw ValidationException::withMessages([
+                'email' => ['Este e-mail não pode ser usado no cadastro.'],
+            ]);
+        }
 
         $user = User::create([
             'name' => $request->name,
@@ -46,33 +49,18 @@ class AuthController extends Controller
             'password' => 'required',
         ]);
 
-        // Development bypass / quick credentials
-        if (config('app.env') === 'local') {
-            // Se tentar logar com 'admin@dev.com', loga como o admin
-            if ($request->email === 'admin@dev.com') {
-                $user = User::whereHas('profile', fn ($q) => $q->where('role', 'admin'))->first();
-            } else {
-                $user = User::where('email', $request->email)->first();
-            }
+        $user = User::where('email', $request->email)->first();
 
-            if ($user) {
-                $token = $user->createToken('auth_token')->plainTextToken;
-
-                return response()->json([
-                    'access_token' => $token,
-                    'token_type' => 'Bearer',
-                    'user' => $user,
-                ]);
-            }
-        }
-
-        if (! Auth::attempt($request->only('email', 'password'))) {
+        if (! $user || ! Hash::check((string) $request->password, $user->password)) {
             throw ValidationException::withMessages([
                 'email' => ['Credenciais inválidas'],
             ]);
         }
 
-        $user = User::where('email', $request->email)->firstOrFail();
+        if ($user->isSuspended()) {
+            return $this->suspendedResponse();
+        }
+
         $token = $user->createToken('auth_token')->plainTextToken;
 
         return response()->json([
@@ -82,82 +70,83 @@ class AuthController extends Controller
         ]);
     }
 
+    /**
+     * Login pelo app com o id_token do Google (o app só envia id_token). O token é validado no endpoint
+     * oficial tokeninfo e precisa ser emitido para o client_id configurado e ter e-mail verificado.
+     */
     public function googleLogin(Request $request)
     {
         $request->validate([
-            'access_token' => 'required_without:id_token|string',
-            'id_token' => 'required_without:access_token|string',
+            'id_token' => 'required|string',
         ]);
 
+        $clientId = config('services.google.client_id');
+
+        if (! $clientId) {
+            \Log::error('Google Login: GOOGLE_CLIENT_ID is not configured, refusing to validate the token');
+
+            return response()->json([
+                'message' => 'Login com Google indisponível no momento. Tente novamente mais tarde.',
+                'error' => 'google_auth_unavailable',
+            ], 500);
+        }
+
         try {
-            $googleUser = null;
+            $response = Http::get('https://oauth2.googleapis.com/tokeninfo', [
+                'id_token' => $request->id_token,
+            ]);
 
-            if ($request->filled('id_token')) {
-                // Verify ID Token via Google API
-                $response = Http::get('https://oauth2.googleapis.com/tokeninfo', [
-                    'id_token' => $request->id_token,
-                ]);
-
-                if ($response->failed()) {
-                    return response()->json([
-                        'message' => 'Falha ao validar ID Token do Google.',
-                        'error' => 'invalid_id_token',
-                    ], 401);
-                }
-
-                $tokenData = $response->json();
-
-                // Check audience (client_id)
-                $clientId = config('services.google.client_id');
-                if ($clientId && $tokenData['aud'] !== $clientId) {
-                    return response()->json([
-                        'message' => 'ID Token não pertence a esta aplicação.',
-                        'error' => 'invalid_audience',
-                    ], 401);
-                }
-
-                // Map to a generic object similar to Socialite User
-                $googleUser = (object) [
-                    'email' => $tokenData['email'] ?? null,
-                    'name' => $tokenData['name'] ?? null,
-                    'id' => $tokenData['sub'] ?? null,
-                    'avatar' => $tokenData['picture'] ?? null,
-                ];
-            } else {
-                /** @var GoogleProvider $driver */
-                $driver = Socialite::driver('google');
-                $user = $driver->stateless()->userFromToken($request->access_token);
-                $googleUser = (object) [
-                    'email' => $user->getEmail(),
-                    'name' => $user->getName(),
-                    'id' => $user->getId(),
-                    'avatar' => $user->getAvatar(),
-                ];
+            if ($response->failed()) {
+                return $this->googleFailure('Google tokeninfo rejected the id_token', ['status' => $response->status()]);
             }
 
-            if (! $googleUser->email) {
-                return response()->json([
-                    'message' => 'E-mail não retornado pelo Google.',
-                    'error' => 'no_email_provided',
-                ], 401);
+            $tokenData = (array) $response->json();
+
+            if (($tokenData['aud'] ?? null) !== $clientId) {
+                return $this->googleFailure('Google id_token audience mismatch', ['aud' => $tokenData['aud'] ?? null]);
             }
 
-            $user = User::where('email', $googleUser->email)->first();
+            if (! in_array($tokenData['iss'] ?? null, ['accounts.google.com', 'https://accounts.google.com'], true)) {
+                return $this->googleFailure('Google id_token issuer mismatch', ['iss' => $tokenData['iss'] ?? null]);
+            }
+
+            $emailVerified = filter_var($tokenData['email_verified'] ?? false, FILTER_VALIDATE_BOOLEAN);
+            $email = $tokenData['email'] ?? null;
+            $googleId = $tokenData['sub'] ?? null;
+
+            if (! $email || ! $googleId || ! $emailVerified) {
+                return $this->googleFailure('Google id_token without a verified e-mail or subject');
+            }
+
+            $user = User::where('email', $email)->first();
 
             if (! $user) {
                 $user = User::create([
-                    'email' => $googleUser->email,
-                    'name' => $googleUser->name ?? explode('@', $googleUser->email)[0],
-                    'google_id' => $googleUser->id,
-                    'avatar' => $googleUser->avatar,
+                    'email' => $email,
+                    'name' => $tokenData['name'] ?? explode('@', $email)[0],
+                    'google_id' => $googleId,
+                    'avatar' => $tokenData['picture'] ?? null,
                     'password' => Hash::make(str()->random(24)),
                     'email_verified_at' => now(),
                 ]);
             } else {
+                // Conta já vinculada a outra conta Google não é reaproveitada só pelo e-mail.
+                if ($user->google_id && $user->google_id !== $googleId) {
+                    return $this->googleFailure('Google account does not match the one linked to this user', ['user_id' => $user->id]);
+                }
+
+                if ($user->isSuspended()) {
+                    return $this->suspendedResponse();
+                }
+
                 $user->update([
-                    'google_id' => $googleUser->id,
-                    'avatar' => $googleUser->avatar,
+                    'google_id' => $googleId,
+                    'avatar' => $tokenData['picture'] ?? $user->avatar,
                 ]);
+
+                if (! $user->email_verified_at) {
+                    $user->forceFill(['email_verified_at' => now()])->save();
+                }
             }
 
             $token = $user->createToken('auth_token')->plainTextToken;
@@ -169,16 +158,29 @@ class AuthController extends Controller
             ]);
 
         } catch (\Exception $e) {
-            \Log::error('Google Login Error', [
+            return $this->googleFailure('Google login raised an exception', [
                 'error' => $e->getMessage(),
                 'trace' => $e->getTraceAsString(),
             ]);
-
-            return response()->json([
-                'message' => 'Falha ao fazer login com Google: '.$e->getMessage(),
-                'error' => 'google_auth_failed',
-            ], 401);
         }
+    }
+
+    private function googleFailure(string $reason, array $context = [])
+    {
+        \Log::warning('Google Login: '.$reason, $context);
+
+        return response()->json([
+            'message' => 'Não foi possível entrar com o Google. Tente novamente.',
+            'error' => 'google_auth_failed',
+        ], 401);
+    }
+
+    private function suspendedResponse()
+    {
+        return response()->json([
+            'message' => 'Conta suspensa. Entre em contato com o suporte.',
+            'error' => 'account_suspended',
+        ], 403);
     }
 
     public function logout(Request $request)

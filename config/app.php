@@ -30,6 +30,18 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | E-mail do super-admin
+    |--------------------------------------------------------------------------
+    |
+    | Quem tem este e-mail (verificado) gerencia assinaturas e papéis no painel. O cadastro público
+    | não aceita este e-mail.
+    |
+    */
+
+    'super_admin_email' => env('SUPER_ADMIN_EMAIL', 'webkennyroger@gmail.com'),
+
+    /*
+    |--------------------------------------------------------------------------
     | Application Debug Mode
     |--------------------------------------------------------------------------
     |

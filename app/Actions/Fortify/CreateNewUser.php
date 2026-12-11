@@ -29,7 +29,11 @@ class CreateNewUser implements CreatesNewUsers
                 Rule::unique(User::class),
             ],
             'password' => $this->passwordRules(),
-        ])->validate();
+        ])->after(function ($validator) use ($input) {
+            if (User::isSuperAdminEmail($input['email'] ?? null)) {
+                $validator->errors()->add('email', 'Este e-mail não pode ser usado no cadastro.');
+            }
+        })->validate();
 
         $user = User::create([
             'name' => $input['name'],
