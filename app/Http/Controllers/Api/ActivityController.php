@@ -15,6 +15,7 @@ use App\Traits\ResolvesActivityItems;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Validator;
 
 class ActivityController extends Controller
@@ -26,30 +27,15 @@ class ActivityController extends Controller
         $user = $request->user();
         $feed = $request->query('feed', 'personal');
         $page = max(1, (int) $request->query('page', 1));
-        $perPage = min(20, max(5, (int) $request->query('per_page', 15)));
+        $perPage = min(
+            (int) config('pagination.feed.max'),
+            max((int) config('pagination.feed.min'), (int) $request->query('per_page', config('pagination.feed.default')))
+        );
         $offset = ($page - 1) * $perPage;
 
-        // Activities Query
-        $activitiesQuery = Activity::with([
-            'user.profile',
-            'likes',
-            'savedItems',
-            'comments' => function ($q) {
-                $q->whereNull('parent_id')->oldest();
-            },
-        ]);
-
-        // Posts Query (Simple posts and polls)
-        $postsQuery = Post::with([
-            'user.profile',
-            'likes',
-            'savedItems',
-            'pollOptions',
-            'pollVotes.user',
-            'comments' => function ($q) {
-                $q->whereNull('parent_id')->oldest();
-            },
-        ]);
+        // Só os filtros: as relações são carregadas depois, apenas para os itens da página.
+        $activitiesQuery = Activity::query();
+        $postsQuery = Post::query();
 
         // Nunca mostrar conteúdo de usuários que o usuário atual bloqueou.
         $blockedUserIds = $user->blockedUsers()->pluck('users.id')->toArray();
@@ -82,27 +68,10 @@ class ActivityController extends Controller
             $postsQuery->where('user_id', $user->id);
         }
 
-        $activities = $activitiesQuery->latest('start_time')->get();
-        $posts = $postsQuery->latest()->get();
-
-        // Merge and sort all items
-        $merged = collect([])
-            ->merge($activities->map(fn ($a) => [
-                'type' => 'activity',
-                'item' => $a,
-                'date' => $a->start_time ?? $a->created_at,
-            ]))
-            ->merge($posts->map(fn ($p) => [
-                'type' => 'post',
-                'item' => $p,
-                'date' => $p->created_at,
-            ]))
-            ->sortByDesc('date')
-            ->values();
-
-        $total = $merged->count();
+        $total = (clone $activitiesQuery)->count() + (clone $postsQuery)->count();
         $lastPage = max(1, (int) ceil($total / $perPage));
-        $paginatedItems = $merged->slice($offset, $perPage)->values();
+
+        $paginatedItems = $this->feedPage($activitiesQuery, $postsQuery, $offset, $perPage);
 
         $formatted = $paginatedItems->map(function ($entry) use ($user) {
             if ($entry['type'] === 'activity') {
@@ -128,6 +97,78 @@ class ActivityController extends Controller
                 'has_more_pages' => $page < $lastPage,
             ],
         ]);
+    }
+
+    /**
+     * Itens da página pedida, já com as relações. O banco devolve só `id` e data
+     * das `$offset + $perPage` mais recentes de cada fonte (nunca a tabela
+     * inteira); a união e o corte são feitos nessas chaves leves e somente os
+     * itens da página são carregados completos, com número fixo de consultas.
+     *
+     * @return Collection<int, array{type: string, item: Activity|Post}>
+     */
+    private function feedPage($activitiesQuery, $postsQuery, int $offset, int $perPage)
+    {
+        $window = $offset + $perPage;
+
+        $activityKeys = (clone $activitiesQuery)->toBase()
+            ->orderByDesc('start_time')->orderByDesc('id')
+            ->limit($window)
+            ->get(['id', 'start_time', 'created_at'])
+            ->map(fn ($row) => [
+                'type' => 'activity',
+                'id' => $row->id,
+                'date' => strtotime((string) ($row->start_time ?? $row->created_at)),
+            ]);
+
+        $postKeys = (clone $postsQuery)->toBase()
+            ->orderByDesc('created_at')->orderByDesc('id')
+            ->limit($window)
+            ->get(['id', 'created_at'])
+            ->map(fn ($row) => [
+                'type' => 'post',
+                'id' => $row->id,
+                'date' => strtotime((string) $row->created_at),
+            ]);
+
+        $pageKeys = $activityKeys->concat($postKeys)
+            ->sortByDesc('date')
+            ->slice($offset, $perPage)
+            ->values();
+
+        $commentRelations = [
+            'comments' => fn ($q) => $q->whereNull('parent_id')->oldest(),
+            'comments.user.profile',
+            'comments.likes',
+            'comments.replies.user.profile',
+            'comments.replies.likes',
+        ];
+
+        $activityIds = $pageKeys->where('type', 'activity')->pluck('id');
+        $activities = $activityIds->isEmpty() ? collect() : Activity::with([
+            'user.profile',
+            'likes:id,user_id,likeable_id,likeable_type',
+            'savedItems',
+            ...$commentRelations,
+        ])->whereIn('id', $activityIds)->get()->keyBy('id');
+
+        $postIds = $pageKeys->where('type', 'post')->pluck('id');
+        $posts = $postIds->isEmpty() ? collect() : Post::with([
+            'user.profile',
+            'likes:id,user_id,likeable_id,likeable_type',
+            'savedItems',
+            'pollOptions',
+            'pollVotes',
+            ...$commentRelations,
+        ])->whereIn('id', $postIds)->get()->keyBy('id');
+
+        return $pageKeys
+            ->map(fn ($key) => [
+                'type' => $key['type'],
+                'item' => $key['type'] === 'activity' ? $activities->get($key['id']) : $posts->get($key['id']),
+            ])
+            ->filter(fn ($entry) => $entry['item'] !== null)
+            ->values();
     }
 
     /**
