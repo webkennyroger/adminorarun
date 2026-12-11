@@ -199,15 +199,6 @@ Route::middleware(['auth', 'check.admin.or.manager'])->group(function () {
 
         return redirect()->route('support.show', $support)->with('message', 'Status atualizado com sucesso!');
     })->name('support.update-status');
-    // Rota de Redirecionamento de Suporte (Legado)
-    Route::redirect('/support-show', '/support');
-
-    // Rotas de faq
-    Route::view('/faq', 'pages.faq')->name('faq');
-
-    // Rotas de coming
-    Route::view('/coming', 'pages.coming-soon')->name('coming');
-
     // Profile Settings Routes
     Route::get('profile/edit', UserProfileEdit::class)->name('profile.edit');
     Volt::route('settings/password', 'settings.password')->name('user-password.edit');
