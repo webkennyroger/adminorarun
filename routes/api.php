@@ -3,6 +3,7 @@
 use App\Http\Controllers\Api\ActivityController;
 use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\ClubController;
+use App\Http\Controllers\Api\ClubEventController;
 use App\Http\Controllers\Api\CommentController;
 use App\Http\Controllers\Api\LikeController;
 use App\Http\Controllers\Api\MessageController;
@@ -167,4 +168,14 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::post('/clubs/{id}/join', [ClubController::class, 'join']);
     Route::post('/clubs/{id}/leave', [ClubController::class, 'leave']);
     Route::get('/clubs/{id}/members', [ClubController::class, 'members']);
+
+    // Club group workouts API
+    Route::controller(ClubEventController::class)->group(function () {
+        Route::get('/clubs/{club}/events', 'index');
+        Route::post('/clubs/{club}/events', 'store');
+        Route::put('/club-events/{event}', 'update');
+        Route::delete('/club-events/{event}', 'destroy');
+        Route::post('/club-events/{event}/rsvp', 'rsvp');
+        Route::post('/club-events/{event}/check-in', 'checkIn');
+    });
 });
