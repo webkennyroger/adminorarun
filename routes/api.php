@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Api\ActivityController;
 use App\Http\Controllers\Api\ActivityImportController;
+use App\Http\Controllers\Api\AppleAuthController;
 use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\ClientErrorController;
 use App\Http\Controllers\Api\ClubController;
@@ -26,6 +27,7 @@ use Illuminate\Support\Facades\Route;
 Route::post('/register', [AuthController::class, 'register'])->middleware('throttle:api-auth');
 Route::post('/login', [AuthController::class, 'login'])->middleware('throttle:api-auth');
 Route::post('/auth/google', [AuthController::class, 'googleLogin'])->middleware('throttle:api-auth');
+Route::post('/auth/apple', [AppleAuthController::class, 'login'])->middleware('throttle:api-auth');
 Route::post('/forgot-password', [PasswordResetController::class, 'sendResetLinkEmail'])->middleware('throttle:api-auth');
 Route::post('/reset-password', [PasswordResetController::class, 'reset'])->middleware('throttle:api-auth');
 

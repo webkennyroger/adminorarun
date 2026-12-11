@@ -42,4 +42,9 @@ return [
         'maps_key' => env('GOOGLE_MAPS_KEY'),
     ],
 
+    'apple' => [
+        // Identificador do app iOS (bundle id) ou do Service ID: precisa ser o `aud` do identity token.
+        'client_id' => env('APPLE_CLIENT_ID'),
+    ],
+
 ];
