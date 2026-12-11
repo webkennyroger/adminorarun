@@ -27,15 +27,37 @@ class CommentController extends Controller
             return response()->json(['success' => false, 'message' => 'Unauthorized'], 403);
         }
 
-        $comments = $item->comments()
-            ->with(['user', 'likes', 'replies.user', 'replies.likes'])
-            ->whereNull('parent_id')
+        $perPage = min(
+            (int) config('pagination.comments.max'),
+            max(1, (int) $request->query('per_page', config('pagination.comments.default')))
+        );
+        $page = max(1, (int) $request->query('page', 1));
+
+        $query = $item->comments()->whereNull('parent_id');
+        $total = (clone $query)->count();
+
+        // Respostas e curtidas só dos comentários da página, até três níveis de
+        // respostas, para o formatador não consultar um comentário por vez.
+        $comments = $query
+            ->with([
+                'user.profile', 'likes',
+                'replies.user.profile', 'replies.likes',
+                'replies.replies.user.profile', 'replies.replies.likes', 'replies.replies.replies',
+            ])
             ->latest()
+            ->latest('id')
+            ->forPage($page, $perPage)
             ->get();
 
         return response()->json([
             'success' => true,
             'data' => $comments->map(fn ($c) => $this->formatComment($c, $user->id)),
+            'meta' => [
+                'current_page' => $page,
+                'per_page' => $perPage,
+                'total' => $total,
+                'has_more_pages' => $page * $perPage < $total,
+            ],
         ]);
     }
 
