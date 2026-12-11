@@ -122,9 +122,12 @@
 
                     <div class="mt-5">
                         @if (! $current)
-                            <x-ui.button :href="route('billing.subscribe', $plan->id)" class="w-full">
-                                {{ $user->subscribed('default') ? 'Trocar para este plano' : 'Assinar' }}
-                            </x-ui.button>
+                            <form action="{{ route('billing.subscribe', $plan->id) }}" method="POST">
+                                @csrf
+                                <x-ui.button type="submit" class="w-full">
+                                    {{ $user->subscribed('default') ? 'Trocar para este plano' : 'Assinar' }}
+                                </x-ui.button>
+                            </form>
                         @else
                             <x-ui.button variant="secondary" class="w-full" disabled>Plano atual</x-ui.button>
                         @endif

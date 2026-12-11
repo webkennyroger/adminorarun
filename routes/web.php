@@ -140,7 +140,7 @@ Route::middleware(['auth', 'check.admin.or.manager'])->group(function () {
     Route::get('/categories', CategoryIndex::class)->name('categories.index');
 
     // Goals (Metas)
-    Route::get('/goals', GoalIndex::class)->name('goals.index');
+    Route::get('/goals', GoalIndex::class)->middleware('can:access-goals')->name('goals.index');
 
     // Rota de Gerenciamento de Usuários
     Route::get('/users', UserIndex::class)->name('users.index');
@@ -149,7 +149,7 @@ Route::middleware(['auth', 'check.admin.or.manager'])->group(function () {
     })->name('users.show');
 
     // Subscription Plans Management
-    Route::get('/plans', PlanIndex::class)->name('plans.index');
+    Route::get('/plans', PlanIndex::class)->middleware('can:access-subscriptions')->name('plans.index');
 
     // Rota para o componente Support/Index
     Route::get('/support', SupportIndex::class)->name('support.index');
@@ -232,7 +232,7 @@ Route::middleware(['auth', 'check.admin.or.manager'])->group(function () {
 // or logging in with Google from the otherwise admin-only web app.
 Route::middleware(['auth'])->group(function () {
     Route::get('/billing', [BillingController::class, 'index'])->name('billing.index');
-    Route::get('/billing/subscribe/{plan}', [BillingController::class, 'subscribe'])->name('billing.subscribe');
+    Route::post('/billing/subscribe/{plan}', [BillingController::class, 'subscribe'])->name('billing.subscribe');
     Route::post('/billing/cancel', [BillingController::class, 'cancel'])->name('billing.cancel');
     Route::post('/billing/resume', [BillingController::class, 'resume'])->name('billing.resume');
     Route::get('/billing/portal', [BillingController::class, 'portal'])->name('billing.portal');

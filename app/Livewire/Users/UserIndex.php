@@ -6,6 +6,7 @@ use App\Actions\Users\DeleteUserAccount;
 use App\Models\User;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Validation\Rules\Password;
 use Livewire\Component;
 use Livewire\WithFileUploads;
 use Livewire\WithPagination;
@@ -79,7 +80,7 @@ class UserIndex extends Component
         return [
             'name' => 'required|string|min:3',
             'email' => 'required|email|unique:users,email,'.$this->userId,
-            'password' => $this->isEditMode ? 'nullable|min:6' : 'required|min:6',
+            'password' => $this->isEditMode ? ['nullable', Password::defaults()] : ['required', Password::defaults()],
             'phone' => 'nullable|string',
             'city' => 'nullable|string',
             'state' => 'nullable|string',
@@ -92,6 +93,43 @@ class UserIndex extends Component
             'role' => 'sometimes|in:admin,manager,user',
             'plan' => 'sometimes|in:free,monthly,annual',
         ];
+    }
+
+    /**
+     * Quem pode agir sobre a conta: o super-admin só é alterado por ele mesmo; administradores só por
+     * administradores (o gerente nunca edita, redefine senha, exclui nem suspende admin ou super-admin).
+     */
+    private function canManageUser(User $target): bool
+    {
+        $actor = auth()->user();
+
+        if ($target->isSuperAdmin()) {
+            return $actor->isSuperAdmin();
+        }
+
+        return $target->isAdmin() ? $actor->isAdmin() : true;
+    }
+
+    /** Recusa a ação com um aviso amigável; devolve true quando a ação deve parar. */
+    private function denyUser(User $target, bool $isDeletion = false): bool
+    {
+        if ($isDeletion && $target->id === auth()->id()) {
+            $message = 'Você não pode excluir a própria conta pelo painel.';
+        } elseif ($isDeletion && $target->isSuperAdmin()) {
+            $message = 'O super-administrador não pode ser excluído pelo painel.';
+        } elseif (! $this->canManageUser($target)) {
+            $message = 'Você não tem permissão para alterar este usuário.';
+        } else {
+            return false;
+        }
+
+        $this->dispatch('toast', [
+            'type' => 'error',
+            'message' => $message,
+            'title' => 'Ação não permitida',
+        ]);
+
+        return true;
     }
 
     public function setStatus($status)
@@ -137,11 +175,19 @@ class UserIndex extends Component
         $deleteUserAccount = app(DeleteUserAccount::class);
         $count = 0;
         $failed = [];
+        $protected = [];
 
         // Mesma exclusão da conta pelo app: apaga os arquivos e cancela a assinatura Stripe. Quem não puder
         // ter a assinatura cancelada não é excluído, e os demais seguem.
-        User::whereIn('id', $ids)->chunkById(100, function ($users) use ($deleteUserAccount, &$count, &$failed) {
+        User::whereIn('id', $ids)->chunkById(100, function ($users) use ($deleteUserAccount, &$count, &$failed, &$protected) {
             foreach ($users as $user) {
+                // Super-admin nunca é excluído; admins só por admins.
+                if ($user->isSuperAdmin() || ! $this->canManageUser($user)) {
+                    $protected[] = $user->name;
+
+                    continue;
+                }
+
                 try {
                     $deleteUserAccount->execute($user);
                     $count++;
@@ -153,7 +199,15 @@ class UserIndex extends Component
         });
         $this->clearSelection();
 
-        if ($count > 0 || $failed === []) {
+        if ($protected !== []) {
+            $this->dispatch('toast', [
+                'type' => 'error',
+                'message' => 'Você não tem permissão para excluir: '.implode(', ', $protected).'. Esses usuários foram mantidos.',
+                'title' => 'Ação não permitida',
+            ]);
+        }
+
+        if ($count > 0 || ($failed === [] && $protected === [])) {
             $message = $count === 1
                 ? 'O usuário selecionado foi excluído do sistema!'
                 : "{$count} usuários foram excluídos com sucesso!";
@@ -243,6 +297,11 @@ class UserIndex extends Component
     {
         $this->resetValidation();
         $user = User::with('profile')->findOrFail($id);
+
+        if ($this->denyUser($user)) {
+            return;
+        }
+
         $this->reset(['image', 'removePhoto']);
         $this->userId = $user->id;
         $this->name = $user->name;
@@ -316,6 +375,10 @@ class UserIndex extends Component
 
         $user = User::findOrFail($this->userId);
 
+        if ($this->denyUser($user)) {
+            return;
+        }
+
         $user->update([
             'name' => $this->name,
             'email' => $this->email,
@@ -323,6 +386,8 @@ class UserIndex extends Component
 
         if ($this->password) {
             $user->update(['password' => \Hash::make($this->password)]);
+            // A senha redefinida pelo painel derruba as sessões do app dessa conta.
+            $user->tokens()->delete();
         }
 
         $profileData = [
@@ -367,7 +432,13 @@ class UserIndex extends Component
 
     public function confirmDelete($id)
     {
-        $this->userToDelete = User::findOrFail($id);
+        $user = User::findOrFail($id);
+
+        if ($this->denyUser($user, true)) {
+            return;
+        }
+
+        $this->userToDelete = $user;
         $this->confirmingDeletion = true;
     }
 
@@ -375,6 +446,13 @@ class UserIndex extends Component
     {
         if ($id !== null) {
             $this->userToDelete = User::find($id);
+        }
+
+        if ($this->userToDelete && $this->denyUser($this->userToDelete, true)) {
+            $this->confirmingDeletion = false;
+            $this->userToDelete = null;
+
+            return;
         }
 
         if ($this->userToDelete) {
@@ -408,10 +486,31 @@ class UserIndex extends Component
     public function toggleStatus($id)
     {
         $user = User::with('profile')->findOrFail($id);
+
+        if ($this->denyUser($user)) {
+            return;
+        }
+
         if ($user->profile) {
             $newStatus = $user->profile->status === 'active' ? 'inactive' : 'active';
+
+            if ($newStatus === 'inactive' && $user->id === auth()->id()) {
+                $this->dispatch('toast', [
+                    'type' => 'error',
+                    'message' => 'Você não pode desativar a própria conta pelo painel.',
+                    'title' => 'Ação não permitida',
+                ]);
+
+                return;
+            }
+
             $user->profile->status = $newStatus;
             $user->profile->save();
+
+            // Conta desativada perde o acesso ao app na hora: revoga os tokens.
+            if ($newStatus === 'inactive') {
+                $user->tokens()->delete();
+            }
 
             $statusText = $newStatus === 'active' ? 'ativado' : 'desativado';
             $this->dispatch('toast', [
