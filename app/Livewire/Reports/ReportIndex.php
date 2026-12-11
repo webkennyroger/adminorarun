@@ -58,6 +58,7 @@ class ReportIndex extends Component
                 return match ($type) {
                     'Post' => 'Post: '.Str::limit($report->reportable->title ?: strip_tags((string) $report->reportable->content), 40),
                     'Comment' => 'Comentário: '.Str::limit(strip_tags((string) $report->reportable->body), 40),
+                    'Activity' => 'Atividade: '.Str::limit((string) $report->reportable->title, 40),
                     default => $type,
                 };
             }
@@ -65,6 +66,7 @@ class ReportIndex extends Component
             return match ($type) {
                 'Post' => 'Post (conteúdo excluído)',
                 'Comment' => 'Comentário (conteúdo excluído)',
+                'Activity' => 'Atividade (conteúdo excluído)',
                 default => $type.' (excluído)',
             };
         }

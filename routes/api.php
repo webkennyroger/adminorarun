@@ -21,23 +21,26 @@ use App\Http\Controllers\Api\UserController;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 
-Route::post('/register', [AuthController::class, 'register']);
-Route::post('/login', [AuthController::class, 'login']);
-Route::post('/auth/google', [AuthController::class, 'googleLogin']);
-Route::post('/forgot-password', [PasswordResetController::class, 'sendResetLinkEmail']);
-Route::post('/reset-password', [PasswordResetController::class, 'reset']);
+Route::post('/register', [AuthController::class, 'register'])->middleware('throttle:api-auth');
+Route::post('/login', [AuthController::class, 'login'])->middleware('throttle:api-auth');
+Route::post('/auth/google', [AuthController::class, 'googleLogin'])->middleware('throttle:api-auth');
+Route::post('/forgot-password', [PasswordResetController::class, 'sendResetLinkEmail'])->middleware('throttle:api-auth');
+Route::post('/reset-password', [PasswordResetController::class, 'reset'])->middleware('throttle:api-auth');
 
 // App Version Check
-Route::get('/app-version', function () {
-    return response()->json([
-        'version' => '1.0.0', // Versão atual no servidor
-        'build' => 1,
-        'url' => 'https://mere-app.com.br/download', // Onde baixar a nova versão
-        'message' => 'Uma nova versão do MERE está disponível!',
-    ]);
-});
+Route::get('/app-version', function (Request $request) {
+    $ios = $request->query('platform') === 'ios';
 
-Route::middleware(['auth:sanctum', 'active'])->group(function () {
+    return response()->json([
+        'version' => config($ios ? 'mobile.ios_version' : 'mobile.android_version'), // Versão atual no servidor
+        'build' => config('mobile.build'),
+        'url' => config($ios ? 'mobile.store_url' : 'mobile.play_url') ?: null, // Onde baixar a nova versão
+        'message' => config('mobile.update_message'),
+        'update_required' => (bool) config('mobile.update_required'),
+    ]);
+})->middleware('throttle:api');
+
+Route::middleware(['auth:sanctum', 'active', 'throttle:api'])->group(function () {
     Route::post('/logout', [AuthController::class, 'logout']);
     Route::put('/user/password', [PasswordResetController::class, 'update']);
     Route::delete('/user', [AuthController::class, 'deleteAccount']);
@@ -69,60 +72,57 @@ Route::middleware(['auth:sanctum', 'active'])->group(function () {
 
     // Stories API
     Route::get('/stories', [StoryController::class, 'index']);
-    Route::post('/stories', [StoryController::class, 'store']);
+    Route::post('/stories', [StoryController::class, 'store'])->middleware(['throttle:api-write', 'throttle:api-upload']);
 
     // Polls API
-    Route::post('/polls', [PollController::class, 'store']);
-    Route::put('/polls/{id}', [PollController::class, 'update']);
-    Route::delete('/polls/{id}', [PollController::class, 'destroy']);
-    Route::post('/polls/{id}/vote', [PollController::class, 'vote']);
-    Route::post('/polls/{id}/like', [LikeController::class, 'toggleItemLike']);
-    Route::post('/polls/{id}/save', [SaveController::class, 'toggleSave']);
+    Route::post('/polls', [PollController::class, 'store'])->middleware('throttle:api-write');
+    Route::put('/polls/{id}', [PollController::class, 'update'])->middleware('throttle:api-write');
+    Route::delete('/polls/{id}', [PollController::class, 'destroy'])->middleware('throttle:api-write');
+    Route::post('/polls/{id}/vote', [PollController::class, 'vote'])->middleware('throttle:api-write');
+    Route::post('/polls/{id}/like', [LikeController::class, 'toggleItemLike'])->middleware('throttle:api-write');
+    Route::post('/polls/{id}/save', [SaveController::class, 'toggleSave'])->middleware('throttle:api-write');
     Route::get('/polls/{id}/comments', [CommentController::class, 'index']);
 
     // Posts API
-    Route::post('/posts', [PostController::class, 'store']);
-    Route::put('/posts/{id}', [PostController::class, 'update']);
-    Route::delete('/posts/{id}', [PostController::class, 'destroy']);
-    Route::post('/posts/{id}/like', [LikeController::class, 'toggleItemLike']);
-    Route::post('/posts/{id}/save', [SaveController::class, 'toggleSave']);
+    Route::post('/posts', [PostController::class, 'store'])->middleware(['throttle:api-write', 'throttle:api-upload']);
+    Route::put('/posts/{id}', [PostController::class, 'update'])->middleware('throttle:api-write');
+    Route::delete('/posts/{id}', [PostController::class, 'destroy'])->middleware('throttle:api-write');
+    Route::post('/posts/{id}/like', [LikeController::class, 'toggleItemLike'])->middleware('throttle:api-write');
+    Route::post('/posts/{id}/save', [SaveController::class, 'toggleSave'])->middleware('throttle:api-write');
     Route::get('/posts/{id}/comments', [CommentController::class, 'index']);
-    Route::post('/posts/{id}/comment', [CommentController::class, 'store']); // Para compatibilidade
-    Route::post('/posts/{id}/comments', [CommentController::class, 'store']); // Para compatibilidade
-    Route::post('/polls/{id}/comments', [CommentController::class, 'store']); // Para compatibilidade
-    Route::post('/post-comments/{id}/like', [LikeController::class, 'toggleCommentLike']); // Para compatibilidade
-    Route::delete('/post-comments/{id}', [CommentController::class, 'destroy']); // Para compatibilidade
+    Route::post('/posts/{id}/comment', [CommentController::class, 'store'])->middleware('throttle:api-write'); // Para compatibilidade
+    Route::post('/posts/{id}/comments', [CommentController::class, 'store'])->middleware('throttle:api-write'); // Para compatibilidade
+    Route::post('/polls/{id}/comments', [CommentController::class, 'store'])->middleware('throttle:api-write'); // Para compatibilidade
+    Route::post('/post-comments/{id}/like', [LikeController::class, 'toggleCommentLike'])->middleware('throttle:api-write'); // Para compatibilidade
+    Route::delete('/post-comments/{id}', [CommentController::class, 'destroy'])->middleware('throttle:api-write'); // Para compatibilidade
 
     // Activities API
     Route::get('/activities', [ActivityController::class, 'index']);
-    Route::post('/activities', [ActivityController::class, 'store']);
-    Route::post('/activities/sync', [ActivityController::class, 'sync']);
-    Route::post('/activities/upload', [ActivityController::class, 'upload']);
+    Route::post('/activities', [ActivityController::class, 'store'])->middleware('throttle:api-write');
+    Route::post('/activities/upload', [ActivityController::class, 'upload'])->middleware('throttle:api-upload');
     Route::get('/activities/history', [ActivityController::class, 'history']);
-    Route::get('/activities/{id}', [ActivityController::class, 'show']);
-    Route::put('/activities/{id}', [ActivityController::class, 'update']);
-    Route::delete('/activities/{id}', [ActivityController::class, 'destroy']);
-    Route::post('/activities/{id}/like', [LikeController::class, 'toggleItemLike']);
-    Route::post('/activities/{id}/save', [SaveController::class, 'toggleSave']);
-    Route::post('/activities/{id}/vote', [ActivityController::class, 'vote']);
+    Route::put('/activities/{id}', [ActivityController::class, 'update'])->middleware('throttle:api-write');
+    Route::delete('/activities/{id}', [ActivityController::class, 'destroy'])->middleware('throttle:api-write');
+    Route::post('/activities/{id}/like', [LikeController::class, 'toggleItemLike'])->middleware('throttle:api-write');
+    Route::post('/activities/{id}/save', [SaveController::class, 'toggleSave'])->middleware('throttle:api-write');
     Route::get('/activities/{id}/comments', [CommentController::class, 'index']);
-    Route::post('/activities/{id}/comment', [CommentController::class, 'store']);
-    Route::post('/comments/{id}/like', [LikeController::class, 'toggleCommentLike']);
-    Route::put('/comments/{id}', [CommentController::class, 'update']);
-    Route::delete('/comments/{id}', [CommentController::class, 'destroy']);
+    Route::post('/activities/{id}/comment', [CommentController::class, 'store'])->middleware('throttle:api-write');
+    Route::post('/comments/{id}/like', [LikeController::class, 'toggleCommentLike'])->middleware('throttle:api-write');
+    Route::put('/comments/{id}', [CommentController::class, 'update'])->middleware('throttle:api-write');
+    Route::delete('/comments/{id}', [CommentController::class, 'destroy'])->middleware('throttle:api-write');
 
     // User/Social API
     Route::get('/users/suggested', [UserController::class, 'suggested']);
-    Route::post('/users/{id}/follow', [UserController::class, 'toggleFollow']);
-    Route::post('/users/{id}/block', [UserController::class, 'toggleBlock']);
-    Route::post('/report', [ReportController::class, 'store']);
+    Route::post('/users/{id}/follow', [UserController::class, 'toggleFollow'])->middleware('throttle:api-write');
+    Route::post('/users/{id}/block', [UserController::class, 'toggleBlock'])->middleware('throttle:api-write');
+    Route::post('/report', [ReportController::class, 'store'])->middleware('throttle:api-report');
     Route::get('/users/following', [UserController::class, 'following']);
     Route::get('/users/{id}', [UserController::class, 'profile']);
-    Route::post('/user/profile', [UserController::class, 'updateProfile']);
+    Route::post('/user/profile', [UserController::class, 'updateProfile'])->middleware(['throttle:api-write', 'throttle:api-upload']);
 
     // Chat/Messages API
     Route::get('/messages/{userId}', [MessageController::class, 'getMessages']);
-    Route::post('/messages', [MessageController::class, 'sendMessage']);
+    Route::post('/messages', [MessageController::class, 'sendMessage'])->middleware('throttle:api-write');
     Route::post('/messages/{userId}/read', [MessageController::class, 'markAsRead']);
     Route::get('/conversations', [MessageController::class, 'getConversations']);
     Route::delete('/conversations/all', [MessageController::class, 'destroyAll']);
@@ -153,7 +153,7 @@ Route::middleware(['auth:sanctum', 'active'])->group(function () {
 
     // Segments API
     Route::get('/segments', [SegmentController::class, 'index']);
-    Route::post('/segments', [SegmentController::class, 'store']);
+    Route::post('/segments', [SegmentController::class, 'store'])->middleware('throttle:api-write');
     Route::get('/segments/{segment}', [SegmentController::class, 'show']);
 
     // Clubs API
@@ -161,10 +161,10 @@ Route::middleware(['auth:sanctum', 'active'])->group(function () {
     Route::get('/clubs/my', [ClubController::class, 'myClubs']);
     Route::get('/clubs/categories', [ClubController::class, 'categories']);
     Route::get('/clubs/{id}', [ClubController::class, 'show']);
-    Route::post('/clubs', [ClubController::class, 'store']);
+    Route::post('/clubs', [ClubController::class, 'store'])->middleware('throttle:api-write');
     Route::put('/clubs/{id}', [ClubController::class, 'update']);
     Route::delete('/clubs/{id}', [ClubController::class, 'destroy']);
-    Route::post('/clubs/{id}/join', [ClubController::class, 'join']);
-    Route::post('/clubs/{id}/leave', [ClubController::class, 'leave']);
+    Route::post('/clubs/{id}/join', [ClubController::class, 'join'])->middleware('throttle:api-write');
+    Route::post('/clubs/{id}/leave', [ClubController::class, 'leave'])->middleware('throttle:api-write');
     Route::get('/clubs/{id}/members', [ClubController::class, 'members']);
 });

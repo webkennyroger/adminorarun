@@ -303,11 +303,15 @@ class ActivityController extends Controller
             'createdAt' => 'required|date',
             'distanceInMeters' => 'required|numeric',
             'durationInSeconds' => 'required|integer',
-            'routePoints' => 'nullable|array',
+            'routePoints' => 'nullable|array|max:20000',
             'calories' => 'nullable|numeric',
             'privacy' => 'nullable|string',
             'location' => 'nullable|string',
             'feedType' => 'nullable|string',
+            'taggedPartnerIds' => 'nullable|array|max:20',
+            'taggedPartnerIds.*' => 'integer|exists:users,id',
+            'mediaPaths' => 'nullable|array|max:10',
+            'mediaPaths.*' => 'string|max:500',
         ]);
 
         if ($validator->fails()) {

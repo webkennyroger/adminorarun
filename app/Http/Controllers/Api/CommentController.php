@@ -39,7 +39,7 @@ class CommentController extends Controller
     public function store(Request $request, $id)
     {
         $request->validate([
-            'body' => 'nullable|string',
+            'body' => 'nullable|string|max:2000',
             'parent_id' => 'nullable|exists:comments,id',
             'image' => 'nullable|file|max:10240', // Permite todos arquivos no app para evitar bloqueio MIME
         ]);
@@ -87,7 +87,7 @@ class CommentController extends Controller
     public function update(Request $request, $id)
     {
         $request->validate([
-            'body' => 'required|string',
+            'body' => 'required|string|max:2000',
         ]);
 
         $comment = Comment::findOrFail($id);
