@@ -10,6 +10,8 @@ class Message extends Model
         'sender_id',
         'receiver_id',
         'content',
+        'type',
+        'file_path',
         'attachments',
         'read_at',
     ];
