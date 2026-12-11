@@ -6,6 +6,7 @@ use App\Events\MessageSent;
 use App\Http\Controllers\Controller;
 use App\Models\Message;
 use App\Models\User;
+use App\Support\SafeUpload;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Validator;
@@ -19,7 +20,13 @@ class MessageController extends Controller
         if ($authUser->id == $userId) {
             return response()->json(['error' => 'Operação inválida'], 403);
         }
-        $messages = Message::where(function ($query) use ($authUser, $userId) {
+        $perPage = min(
+            (int) config('pagination.messages.max'),
+            max(1, (int) $request->query('per_page', config('pagination.messages.default')))
+        );
+        $page = max(1, (int) $request->query('page', 1));
+
+        $query = Message::where(function ($query) use ($authUser, $userId) {
             $query->where(function ($q) use ($authUser, $userId) {
                 $q->where('sender_id', $authUser->id)
                     ->where('receiver_id', $userId)
@@ -29,11 +36,29 @@ class MessageController extends Controller
                     ->where('receiver_id', $authUser->id)
                     ->where('deleted_by_receiver', false);
             });
-        })
-            ->orderBy('created_at', 'asc')
-            ->get();
+        });
 
-        return response()->json(['success' => true, 'data' => $messages]);
+        $total = (clone $query)->count();
+
+        // A página 1 são as mais recentes; dentro da página a ordem continua cronológica.
+        $messages = $query
+            ->orderByDesc('created_at')
+            ->orderByDesc('id')
+            ->forPage($page, $perPage)
+            ->get()
+            ->reverse()
+            ->values();
+
+        return response()->json([
+            'success' => true,
+            'data' => $messages,
+            'meta' => [
+                'current_page' => $page,
+                'per_page' => $perPage,
+                'total' => $total,
+                'has_more_pages' => $page * $perPage < $total,
+            ],
+        ]);
     }
 
     // Envia mensagem
@@ -45,7 +70,7 @@ class MessageController extends Controller
             'recipient_id' => 'required|exists:users,id|different:'.$authUser->id,
             'content' => 'nullable|string|max:2000',
             'type' => 'nullable|string|in:text,image,video,audio,document',
-            'file' => 'nullable|file|max:10240', // 10MB max
+            'file' => ['nullable', 'file', 'max:10240', SafeUpload::of(SafeUpload::kindsForChatType($request->input('type')))], // 10MB max
         ]);
 
         if ($validator->fails()) {
@@ -66,7 +91,8 @@ class MessageController extends Controller
         if ($request->hasFile('file')) {
             // Disco `public` (storage/app/public, volume persistente em produção): o diretório `public/`
             // do contêiner não é gravável pelo www-data. O app resolve o caminho relativo à raiz do servidor.
-            $filePath = 'storage/'.$request->file('file')->store('messages/'.$type.'s', 'public');
+            $stored = SafeUpload::of(SafeUpload::kindsForChatType($type))->store($request->file('file'), 'messages/'.$type.'s');
+            $filePath = 'storage/'.$stored;
 
             if ($type === 'text') {
                 $type = 'document'; // Fallback if file provided but type is text
@@ -105,56 +131,45 @@ class MessageController extends Controller
         $authUser = Auth::user();
         $showArchived = $request->boolean('archived', false);
 
-        // Get unique user IDs the current user has chatted with, but only if not deleted
-        $messages = Message::where(function ($q) use ($authUser) {
-            $q->where('sender_id', $authUser->id)->where('deleted_by_sender', false);
-        })->orWhere(function ($q) use ($authUser) {
-            $q->where('receiver_id', $authUser->id)->where('deleted_by_receiver', false);
-        })->get();
+        $perPage = min(
+            (int) config('pagination.conversations.max'),
+            max(1, (int) $request->query('per_page', config('pagination.conversations.default')))
+        );
+        $page = max(1, (int) $request->query('page', 1));
 
-        $userIds = $messages->map(function ($message) use ($authUser) {
-            return $message->sender_id == $authUser->id ? $message->receiver_id : $message->sender_id;
-        })
-            ->unique()
-            ->values();
+        // Uma única consulta agrupa as mensagens por interlocutor e já traz o id da última
+        // mensagem visível, se a conversa está arquivada (pelo papel do usuário logado, mesmo
+        // com mensagens apagadas) e quantas não lidas ele tem.
+        $me = (int) $authUser->id;
+        $partner = "CASE WHEN sender_id = {$me} THEN receiver_id ELSE sender_id END";
+        $visible = "((sender_id = {$me} AND deleted_by_sender = FALSE) OR (receiver_id = {$me} AND deleted_by_receiver = FALSE))";
+        $lastId = "MAX(CASE WHEN {$visible} THEN id END)";
+        $archived = "MAX(CASE WHEN (sender_id = {$me} AND archived_by_sender = TRUE) OR (receiver_id = {$me} AND archived_by_receiver = TRUE) THEN 1 ELSE 0 END)";
+
+        $conversations = Message::query()
+            ->where(function ($q) use ($me) {
+                $q->where('sender_id', $me)->orWhere('receiver_id', $me);
+            })
+            ->selectRaw("{$partner} AS partner_id, {$lastId} AS last_id, {$archived} AS archived, "
+                ."SUM(CASE WHEN receiver_id = {$me} AND read_at IS NULL AND deleted_by_receiver = FALSE THEN 1 ELSE 0 END) AS unread")
+            ->groupByRaw($partner)
+            ->havingRaw("{$lastId} IS NOT NULL AND {$archived} = ?", [$showArchived ? 1 : 0])
+            ->orderByRaw("{$lastId} DESC")
+            ->forPage($page, $perPage)
+            ->toBase()
+            ->get();
+
+        $lastMessages = Message::whereIn('id', $conversations->pluck('last_id'))->get()->keyBy('id');
+        $users = User::with('profile')->whereIn('id', $conversations->pluck('partner_id'))->get()->keyBy('id');
 
         $result = [];
 
-        foreach ($userIds as $userId) {
-            $user = User::find($userId);
-            if (! $user) {
+        foreach ($conversations as $conversation) {
+            $user = $users->get($conversation->partner_id);
+            $lastMessage = $lastMessages->get($conversation->last_id);
+            if (! $user || ! $lastMessage) {
                 continue;
             }
-
-            // check if conversation is archived
-            $lastMessageQuery = Message::where(function ($q) use ($authUser, $userId) {
-                $q->where('sender_id', $authUser->id)->where('receiver_id', $userId)->where('deleted_by_sender', false);
-            })->orWhere(function ($q) use ($authUser, $userId) {
-                $q->where('sender_id', $userId)->where('receiver_id', $authUser->id)->where('deleted_by_receiver', false);
-            });
-
-            $lastMessage = (clone $lastMessageQuery)->latest()->first();
-
-            if (! $lastMessage) {
-                continue;
-            }
-
-            // Check archival status based on the AUTH user's role in the messages
-            $isArchived = Message::where(function ($q) use ($authUser, $userId) {
-                $q->where('sender_id', $authUser->id)->where('receiver_id', $userId)->where('archived_by_sender', true);
-            })->orWhere(function ($q) use ($authUser, $userId) {
-                $q->where('sender_id', $userId)->where('receiver_id', $authUser->id)->where('archived_by_receiver', true);
-            })->exists();
-
-            if ($isArchived !== $showArchived) {
-                continue;
-            }
-
-            $unreadCount = Message::where('sender_id', $userId)
-                ->where('receiver_id', $authUser->id)
-                ->whereNull('read_at')
-                ->where('deleted_by_receiver', false)
-                ->count();
 
             $result[] = [
                 'user' => [
@@ -163,11 +178,11 @@ class MessageController extends Controller
                     'avatar' => $user->image_url,
                 ],
                 'last_message' => [
-                    'content' => $lastMessage ? $lastMessage->content : '',
-                    'created_at' => $lastMessage ? $lastMessage->created_at->toIso8601String() : null,
+                    'content' => $lastMessage->content,
+                    'created_at' => $lastMessage->created_at->toIso8601String(),
                 ],
-                'unread_count' => $unreadCount,
-                'is_archived' => $isArchived,
+                'unread_count' => (int) $conversation->unread,
+                'is_archived' => (bool) $conversation->archived,
             ];
         }
 

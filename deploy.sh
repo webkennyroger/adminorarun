@@ -3,12 +3,15 @@
 #
 #   ./deploy.sh                    backup do sqlite, atualiza o código, reconstrói e sobe, espera o healthcheck
 #   ./deploy.sh --rollback         volta para a imagem anterior (adminorarun-admin:previous)
-#   ./deploy.sh --backup           só o backup do sqlite do painel
+#   ./deploy.sh --backup           só o backup do sqlite do painel (e da mídia, se ADMINORARUN_BACKUP_MEDIA=1)
+#   ./deploy.sh --backup-media     só o backup da mídia (uploads públicos, tar.gz)
 #   ./deploy.sh --branch <nome>    branch a implantar (padrão: main, ou $ADMINORARUN_BRANCH)
 #   ./deploy.sh --no-backup        não faz o backup antes de implantar
 #   ./deploy.sh --no-git           não atualiza o código (usa a árvore como está)
 #
 # Requer .env.docker no diretório do painel (copie de .env.docker.example). Nunca o commite.
+# Backup externo opcional: BACKUP_REMOTE="rclone:<remoto>:<caminho>" ou "rsync:<usuário@host:/caminho>" (ver docs/DEPLOY.md).
+# Restauração: scripts/restore.sh (ver docs/DEPLOY.md).
 set -euo pipefail
 export MSYS_NO_PATHCONV=1  # Git Bash no Windows (testes locais) não deve reescrever caminhos do contêiner
 
@@ -17,7 +20,13 @@ BRANCH="${ADMINORARUN_BRANCH:-main}"
 IMAGE="adminorarun-admin"
 CONTAINER="adminorarun-app-1"
 BACKUP_DIR="${ADMINORARUN_BACKUP_DIR:-$APP_DIR/backups}"
-BACKUP_KEEP=14
+BACKUP_KEEP="${ADMINORARUN_BACKUP_KEEP:-14}"
+BACKUP_MEDIA_KEEP="${ADMINORARUN_BACKUP_MEDIA_KEEP:-7}"
+BACKUP_MEDIA="${ADMINORARUN_BACKUP_MEDIA:-0}"
+MEDIA_PATH="${ADMINORARUN_MEDIA_PATH:-/app/storage/app/public}"
+CONTAINER_TMP="${ADMINORARUN_CONTAINER_TMP:-/tmp}"
+ENV_FILE="${ADMINORARUN_ENV_FILE:-.env.docker}"
+BACKUP_REMOTE="${BACKUP_REMOTE:-}"
 HEALTH_TIMEOUT="${ADMINORARUN_HEALTH_TIMEOUT:-120}"
 
 ACTION="deploy"
@@ -28,6 +37,7 @@ while [ $# -gt 0 ]; do
     case "$1" in
         --rollback) ACTION="rollback" ;;
         --backup) ACTION="backup" ;;
+        --backup-media) ACTION="backup-media" ;;
         --no-backup) DO_BACKUP=0 ;;
         --no-git) DO_GIT=0 ;;
         --branch)
@@ -36,7 +46,7 @@ while [ $# -gt 0 ]; do
             shift
             ;;
         -h | --help)
-            sed -n '2,12p' "$0"
+            sed -n '2,15p' "$0"
             exit 0
             ;;
         *)
@@ -51,9 +61,9 @@ log() { printf '\n==> %s\n' "$*"; }
 die() { printf 'ERRO: %s\n' "$*" >&2; exit 1; }
 
 cd "$APP_DIR" || die "diretório $APP_DIR não encontrado."
-[ -f .env.docker ] || die ".env.docker não existe em $APP_DIR (copie de .env.docker.example e preencha)."
+[ -f "$ENV_FILE" ] || die ".env.docker não existe em $APP_DIR (copie de .env.docker.example e preencha)."
 
-compose() { docker compose --env-file .env.docker "$@"; }
+compose() { docker compose --env-file "$ENV_FILE" "$@"; }
 
 container_running() {
     [ "$(docker inspect --format '{{.State.Running}}' "$CONTAINER" 2>/dev/null || true)" = "true" ]
@@ -68,7 +78,7 @@ backup_sqlite() {
     mkdir -p "$BACKUP_DIR"
     local stamp tmp dest
     stamp="$(date +%Y%m%d-%H%M%S)"
-    tmp="/tmp/backup-$stamp.sqlite"
+    tmp="$CONTAINER_TMP/backup-$stamp.sqlite"
     dest="$BACKUP_DIR/sqlite-$stamp.sqlite"
     docker exec "$CONTAINER" php -r '
         $db = new PDO("sqlite:" . getenv("DB_DATABASE"));
@@ -80,6 +90,58 @@ backup_sqlite() {
     echo "Backup: $dest"
     # shellcheck disable=SC2012
     ls -1t "$BACKUP_DIR"/sqlite-*.sqlite | tail -n +"$((BACKUP_KEEP + 1))" | xargs -r rm -f --
+}
+
+# Backup da mídia (uploads do disco público) em tar.gz completo, guardando os $BACKUP_MEDIA_KEEP mais recentes.
+# O tar sai do contêiner para um .part e só vira media-*.tar.gz depois de validado.
+backup_media() {
+    if ! container_running; then
+        echo "Contêiner $CONTAINER não está rodando; sem backup da mídia."
+        return 0
+    fi
+    mkdir -p "$BACKUP_DIR"
+    local stamp dest
+    stamp="$(date +%Y%m%d-%H%M%S)"
+    dest="$BACKUP_DIR/media-$stamp.tar.gz"
+    if ! docker exec "$CONTAINER" tar -C "$MEDIA_PATH" -czf - . > "$dest.part"; then
+        rm -f "$dest.part"
+        die "falha ao empacotar a mídia ($MEDIA_PATH)."
+    fi
+    if [ ! -s "$dest.part" ] || ! tar -tzf - < "$dest.part" > /dev/null 2>&1; then
+        rm -f "$dest.part"
+        die "backup da mídia vazio ou inválido, abortando."
+    fi
+    mv "$dest.part" "$dest"
+    echo "Backup da mídia: $dest"
+    # shellcheck disable=SC2012
+    ls -1t "$BACKUP_DIR"/media-*.tar.gz | tail -n +"$((BACKUP_MEDIA_KEEP + 1))" | xargs -r rm -f --
+}
+
+# Envia $BACKUP_DIR para o destino externo opcional (BACKUP_REMOTE). Sem a variável não faz nada.
+# $1 = "warn" avisa quando não há destino configurado. Falha do destino externo não apaga nada local.
+push_remote() {
+    if [ -z "$BACKUP_REMOTE" ]; then
+        [ "${1:-}" != "warn" ] || echo "BACKUP_REMOTE não definido: os backups ficam só neste servidor ($BACKUP_DIR)."
+        return 0
+    fi
+    local kind target
+    kind="${BACKUP_REMOTE%%:*}"
+    target="${BACKUP_REMOTE#*:}"
+    case "$kind" in
+        rclone)
+            command -v rclone > /dev/null 2>&1 || { echo "AVISO: rclone não instalado; backup externo não enviado." >&2; return 1; }
+            rclone copy "$BACKUP_DIR" "$target" --include 'sqlite-*.sqlite' --include 'media-*.tar.gz'
+            ;;
+        rsync)
+            command -v rsync > /dev/null 2>&1 || { echo "AVISO: rsync não instalado; backup externo não enviado." >&2; return 1; }
+            rsync -a --include 'sqlite-*.sqlite' --include 'media-*.tar.gz' --exclude '*' "$BACKUP_DIR/" "$target"
+            ;;
+        *)
+            echo "AVISO: BACKUP_REMOTE deve começar com rclone: ou rsync:; backup externo não enviado." >&2
+            return 1
+            ;;
+    esac
+    echo "Backup enviado para $BACKUP_REMOTE (arquivos já enviados não são removidos de lá)."
 }
 
 # Espera o healthcheck do contêiner ficar "healthy". Retorna 1 se falhar ou estourar o tempo.
@@ -110,6 +172,13 @@ rollback() {
 case "$ACTION" in
     backup)
         backup_sqlite
+        [ "$BACKUP_MEDIA" != "1" ] || backup_media
+        push_remote warn || die "o envio para o destino externo falhou (os backups locais foram mantidos)."
+        exit 0
+        ;;
+    backup-media)
+        backup_media
+        push_remote warn || die "o envio para o destino externo falhou (os backups locais foram mantidos)."
         exit 0
         ;;
     rollback)
@@ -121,6 +190,8 @@ esac
 if [ "$DO_BACKUP" -eq 1 ]; then
     log "Backup do sqlite do painel"
     backup_sqlite
+    [ "$BACKUP_MEDIA" != "1" ] || backup_media
+    push_remote || echo "AVISO: o envio para o destino externo falhou; seguindo com a implantação."
 fi
 
 if [ "$DO_GIT" -eq 1 ]; then

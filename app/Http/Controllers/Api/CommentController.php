@@ -7,6 +7,8 @@ use App\Http\Controllers\Controller;
 use App\Models\Activity;
 use App\Models\Comment;
 use App\Models\Post;
+use App\Support\ContentAccess;
+use App\Support\SafeUpload;
 use App\Traits\ResolvesActivityItems;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
@@ -21,15 +23,41 @@ class CommentController extends Controller
         $item = $this->resolveItem($id);
         $user = $request->user();
 
-        $comments = $item->comments()
-            ->with(['user', 'likes', 'replies.user', 'replies.likes'])
-            ->whereNull('parent_id')
+        if (! ContentAccess::canInteract($user, $item)) {
+            return response()->json(['success' => false, 'message' => 'Unauthorized'], 403);
+        }
+
+        $perPage = min(
+            (int) config('pagination.comments.max'),
+            max(1, (int) $request->query('per_page', config('pagination.comments.default')))
+        );
+        $page = max(1, (int) $request->query('page', 1));
+
+        $query = $item->comments()->whereNull('parent_id');
+        $total = (clone $query)->count();
+
+        // Respostas e curtidas só dos comentários da página, até três níveis de
+        // respostas, para o formatador não consultar um comentário por vez.
+        $comments = $query
+            ->with([
+                'user.profile', 'likes',
+                'replies.user.profile', 'replies.likes',
+                'replies.replies.user.profile', 'replies.replies.likes', 'replies.replies.replies',
+            ])
             ->latest()
+            ->latest('id')
+            ->forPage($page, $perPage)
             ->get();
 
         return response()->json([
             'success' => true,
             'data' => $comments->map(fn ($c) => $this->formatComment($c, $user->id)),
+            'meta' => [
+                'current_page' => $page,
+                'per_page' => $perPage,
+                'total' => $total,
+                'has_more_pages' => $page * $perPage < $total,
+            ],
         ]);
     }
 
@@ -39,17 +67,21 @@ class CommentController extends Controller
     public function store(Request $request, $id)
     {
         $request->validate([
-            'body' => 'nullable|string',
+            'body' => 'nullable|string|max:2000',
             'parent_id' => 'nullable|exists:comments,id',
-            'image' => 'nullable|file|max:10240', // Permite todos arquivos no app para evitar bloqueio MIME
+            'image' => ['nullable', 'file', 'max:10240', SafeUpload::of('image')], // o app só envia imagens
         ]);
 
         $item = $this->resolveItem($id);
         $user = $request->user();
 
+        if (! ContentAccess::canInteract($user, $item)) {
+            return response()->json(['success' => false, 'message' => 'Unauthorized'], 403);
+        }
+
         $mediaPath = null;
         if ($request->hasFile('image')) {
-            $mediaPath = $request->file('image')->store('comments/media', 'public');
+            $mediaPath = SafeUpload::of('image')->store($request->file('image'), 'comments/media');
         }
 
         $comment = $item->comments()->create([
@@ -69,7 +101,7 @@ class CommentController extends Controller
         }
 
         try {
-            event(new CommentPosted($prefixedId, $formattedComment));
+            event(new CommentPosted($prefixedId, $formattedComment, $item->user_id));
         } catch (\Throwable $e) {
             // Broadcast failure should not prevent comment creation
             Log::warning('CommentPosted broadcast failed: '.$e->getMessage());
@@ -87,7 +119,7 @@ class CommentController extends Controller
     public function update(Request $request, $id)
     {
         $request->validate([
-            'body' => 'required|string',
+            'body' => 'required|string|max:2000',
         ]);
 
         $comment = Comment::findOrFail($id);

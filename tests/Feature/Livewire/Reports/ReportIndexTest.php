@@ -85,6 +85,7 @@ class ReportIndexTest extends TestCase
         $admin = $this->admin();
         $reporter = User::factory()->create();
         $reportedUser = User::factory()->create();
+        $reportedUser->createToken('app');
 
         $report = Report::create([
             'reporter_id' => $reporter->id,
@@ -101,6 +102,7 @@ class ReportIndexTest extends TestCase
             'user_id' => $reportedUser->id,
             'status' => 'banned',
         ]);
+        $this->assertSame(0, $reportedUser->tokens()->count());
 
         $this->assertDatabaseHas('reports', [
             'id' => $report->id,

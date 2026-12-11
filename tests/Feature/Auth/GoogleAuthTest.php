@@ -7,6 +7,7 @@ use Laravel\Socialite\Two\User as SocialiteUser;
 
 test('new user is created and logged in on first google login', function () {
     $googleUser = new SocialiteUser;
+    $googleUser->user = ['email_verified' => true];
     $googleUser->map([
         'id' => 'google-123',
         'name' => 'Nova Corredora',
@@ -35,6 +36,7 @@ test('existing admin is logged in and redirected to dashboard on google login', 
     $admin->profile()->update(['role' => 'admin']);
 
     $googleUser = new SocialiteUser;
+    $googleUser->user = ['email_verified' => true];
     $googleUser->map([
         'id' => 'google-456',
         'name' => $admin->name,

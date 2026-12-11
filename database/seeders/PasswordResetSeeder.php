@@ -10,6 +10,10 @@ class PasswordResetSeeder extends Seeder
 {
     public function run()
     {
+        if (app()->isProduction()) {
+            throw new \RuntimeException('PasswordResetSeeder não pode rodar em produção: redefine a senha de uma conta para um valor fraco e conhecido.');
+        }
+
         $email = 'webkennyroger@gmail.com';
         $user = User::where('email', $email)->first();
 
