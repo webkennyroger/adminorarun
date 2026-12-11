@@ -6,6 +6,7 @@ use App\Http\Controllers\Api\ClubController;
 use App\Http\Controllers\Api\CommentController;
 use App\Http\Controllers\Api\LikeController;
 use App\Http\Controllers\Api\MessageController;
+use App\Http\Controllers\Api\NotificationController;
 use App\Http\Controllers\Api\PasswordResetController;
 use App\Http\Controllers\Api\PollController;
 use App\Http\Controllers\Api\PostController;
@@ -128,6 +129,10 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::delete('/conversations/{userId}', [MessageController::class, 'destroy']);
     Route::post('/conversations/{userId}/archive', [MessageController::class, 'archive']);
     Route::delete('/conversations/{userId}/everyone', [MessageController::class, 'clearForEveryone']);
+
+    // Notifications API
+    Route::get('/notifications', [NotificationController::class, 'index']);
+    Route::post('/notifications/read-all', [NotificationController::class, 'markAllAsRead']);
 
     // Stats & Dashboard API
     Route::get('/stats/dashboard', [StatsController::class, 'dashboard']);
