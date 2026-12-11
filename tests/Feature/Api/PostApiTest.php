@@ -86,3 +86,71 @@ test('can create a poll via api', function () {
     expect($poll)->not->toBeNull();
     expect($poll->pollOptions)->toHaveCount(3);
 });
+
+test('updating a poll keeps the same post and its options', function () {
+    $created = $this->actingAs($this->user, 'sanctum')
+        ->postJson('/api/polls', [
+            'question' => 'Original question',
+            'options' => ['Red', 'Blue'],
+        ])->assertStatus(201);
+
+    $poll = Post::where('title', 'Original question')->firstOrFail();
+    $optionIds = $poll->pollOptions()->pluck('id')->all();
+    $created->assertJsonPath('data.id', "poll_{$poll->id}");
+
+    $this->actingAs($this->user, 'sanctum')
+        ->putJson("/api/polls/{$poll->id}", ['question' => 'Edited question'])
+        ->assertStatus(200)
+        ->assertJsonPath('success', true)
+        ->assertJsonPath('data.id', "poll_{$poll->id}")
+        ->assertJsonPath('data.title', 'Edited question');
+
+    expect(Post::where('type', 'poll')->count())->toBe(1);
+    expect($poll->refresh()->title)->toBe('Edited question');
+    expect($poll->pollOptions()->pluck('id')->all())->toBe($optionIds);
+});
+
+test('cannot update another users poll', function () {
+    $poll = Post::factory()->create(['user_id' => $this->admin->id, 'type' => 'poll', 'title' => 'Not yours']);
+
+    $this->actingAs($this->user, 'sanctum')
+        ->putJson("/api/polls/poll_{$poll->id}", ['question' => 'Hijacked'])
+        ->assertStatus(403);
+
+    expect($poll->refresh()->title)->toBe('Not yours');
+});
+
+test('can vote on a poll with the option ids returned on creation', function () {
+    $response = $this->actingAs($this->user, 'sanctum')
+        ->postJson('/api/polls', [
+            'question' => 'Pick one',
+            'options' => ['Red', 'Blue'],
+        ])->assertStatus(201);
+
+    $pollId = $response->json('data.id');
+    $optionId = $response->json('data.pollData.options.1.id');
+
+    $this->actingAs($this->user, 'sanctum')
+        ->postJson("/api/polls/{$pollId}/vote", ['option_id' => $optionId])
+        ->assertStatus(200)
+        ->assertJsonPath('success', true)
+        ->assertJsonPath('data.pollData.hasVoted', true)
+        ->assertJsonPath('data.pollData.options.1.votes', 1);
+});
+
+test('voting with an option of another poll is rejected', function () {
+    $other = $this->actingAs($this->admin, 'sanctum')
+        ->postJson('/api/polls', ['question' => 'Other poll', 'options' => ['A', 'B']])
+        ->assertStatus(201);
+    $mine = $this->actingAs($this->user, 'sanctum')
+        ->postJson('/api/polls', ['question' => 'My poll', 'options' => ['C', 'D']])
+        ->assertStatus(201);
+
+    $foreignOptionId = $other->json('data.pollData.options.0.id');
+
+    $this->actingAs($this->user, 'sanctum')
+        ->postJson('/api/polls/'.$mine->json('data.id').'/vote', ['option_id' => $foreignOptionId])
+        ->assertStatus(422);
+
+    expect(\App\Models\PollVote::count())->toBe(0);
+});
