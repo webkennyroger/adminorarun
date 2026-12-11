@@ -7,6 +7,7 @@ use App\Actions\Posts\DeletePost;
 use App\Actions\Posts\UpdatePost;
 use App\Http\Controllers\Controller;
 use App\Models\Post;
+use App\Support\ContentAccess;
 use App\Traits\ResolvesActivityItems;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
@@ -131,6 +132,10 @@ class PollController extends Controller
 
         $poll = Post::where('id', $cleanId)->where('type', 'poll')->firstOrFail();
         $user = $request->user();
+
+        if (! ContentAccess::canInteract($user, $poll)) {
+            return response()->json(['success' => false, 'message' => 'Unauthorized'], 403);
+        }
 
         // A opção precisa ser desta enquete (o id vem do cliente).
         $option = $poll->pollOptions()->find($request->option_id);
