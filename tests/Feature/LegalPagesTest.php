@@ -81,6 +81,25 @@ test('the account deletion page describes the in-app flow and no longer promises
         ->assertDontSee('Prazo');
 });
 
+test('the account deletion page describes what is erased and keeps the payment processor and backup notes', function () {
+    config(['legal.contact_email' => 'contato@exemplo.test']);
+
+    $text = preg_replace('/\s+/', ' ', html_entity_decode(strip_tags($this->get(route('account-deletion.show'))->assertOk()->getContent())));
+
+    foreach ([
+        'a conta não é excluída',
+        'pelo mesmo procedimento do aplicativo',
+        'anexos de conversas (enviados e recebidos)',
+        'imagens dos clubes e fotos dos eventos que você criou',
+        'as imagens que outras pessoas puseram em comentários nas suas publicações e atividades',
+        'processador de pagamentos (Stripe)',
+        'podem ser mantidos por obrigações legais e fiscais',
+        'Cópias de segurança do banco de dados',
+    ] as $sentence) {
+        expect($text)->toContain($sentence);
+    }
+});
+
 test('the e-mail request alternative on the account deletion page only appears when the contact e-mail is configured', function () {
     $this->get(route('account-deletion.show'))
         ->assertDontSee('Não consegue entrar ou não tem mais o aplicativo?')
