@@ -3,9 +3,12 @@
 namespace Tests\Feature\Livewire\Users;
 
 use App\Livewire\Users\UserIndex;
+use App\Models\Club;
+use App\Models\Message;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Livewire\Livewire;
 use Tests\TestCase;
 
@@ -91,6 +94,107 @@ class UserIndexTest extends TestCase
             ->call('delete');
 
         $this->assertDatabaseMissing('users', ['id' => $user->id]);
+    }
+
+    private function userWithActiveSubscription(array $attributes = []): User
+    {
+        // Sem chave do Stripe, o cancelamento da assinatura falha como uma falha da API.
+        config(['cashier.secret' => null]);
+        $user = User::factory()->create($attributes + ['stripe_id' => 'cus_teste']);
+        $user->subscriptions()->create([
+            'type' => 'default',
+            'stripe_id' => 'sub_teste_'.$user->id,
+            'stripe_status' => 'active',
+            'stripe_price' => 'price_teste',
+            'quantity' => 1,
+        ]);
+
+        return $user;
+    }
+
+    public function test_deleting_a_user_removes_their_files_like_the_app_does()
+    {
+        Storage::fake('public');
+        $admin = $this->admin();
+        $user = User::factory()->create();
+        $other = User::factory()->create();
+        Storage::disk('public')->put('profile-photos/foto.jpg', 'x');
+        Storage::disk('public')->put('messages/images/recebida.jpg', 'x');
+        Storage::disk('public')->put('clubs/capa.jpg', 'x');
+        Storage::disk('public')->put('profiles/de-outro.jpg', 'x');
+        $user->profile()->update(['image' => 'profile-photos/foto.jpg']);
+        $other->profile()->update(['image' => 'profiles/de-outro.jpg']);
+        Message::create(['sender_id' => $other->id, 'receiver_id' => $user->id, 'content' => 'a', 'type' => 'image', 'file_path' => 'storage/messages/images/recebida.jpg']);
+        Club::factory()->create(['creator_id' => $user->id, 'image' => 'clubs/capa.jpg']);
+
+        Livewire::actingAs($admin)
+            ->test(UserIndex::class)
+            ->call('confirmDelete', $user->id)
+            ->call('delete')
+            ->assertSet('confirmingDeletion', false)
+            ->assertSet('userToDelete', null)
+            ->assertDispatched('toast');
+
+        $this->assertDatabaseMissing('users', ['id' => $user->id]);
+        Storage::disk('public')->assertMissing('profile-photos/foto.jpg');
+        Storage::disk('public')->assertMissing('messages/images/recebida.jpg');
+        Storage::disk('public')->assertMissing('clubs/capa.jpg');
+        Storage::disk('public')->assertExists('profiles/de-outro.jpg');
+        $this->assertDatabaseHas('users', ['id' => $other->id]);
+    }
+
+    public function test_deleting_a_user_by_id_cancels_nothing_when_there_is_no_subscription_and_keeps_the_flow()
+    {
+        $admin = $this->admin();
+        $user = User::factory()->create();
+
+        Livewire::actingAs($admin)
+            ->test(UserIndex::class)
+            ->call('delete', $user->id);
+
+        $this->assertDatabaseMissing('users', ['id' => $user->id]);
+    }
+
+    public function test_a_stripe_failure_shows_a_friendly_error_and_does_not_delete_the_user()
+    {
+        Storage::fake('public');
+        $admin = $this->admin();
+        $user = $this->userWithActiveSubscription(['name' => 'Cliente Pago']);
+        Storage::disk('public')->put('profile-photos/foto.jpg', 'x');
+        $user->profile()->update(['image' => 'profile-photos/foto.jpg']);
+
+        Livewire::actingAs($admin)
+            ->test(UserIndex::class)
+            ->call('confirmDelete', $user->id)
+            ->call('delete')
+            ->assertSet('confirmingDeletion', false)
+            ->assertSet('userToDelete', null)
+            ->assertDispatched('toast', fn ($event, $params) => ($params['title'] ?? $params[0]['title'] ?? null) === 'Exclusão não concluída');
+
+        $this->assertDatabaseHas('users', ['id' => $user->id]);
+        Storage::disk('public')->assertExists('profile-photos/foto.jpg');
+    }
+
+    public function test_bulk_delete_removes_files_and_skips_users_whose_subscription_cannot_be_cancelled()
+    {
+        Storage::fake('public');
+        $admin = $this->admin();
+        $free = User::factory()->create();
+        $paid = $this->userWithActiveSubscription(['name' => 'Cliente Pago']);
+        Storage::disk('public')->put('profile-photos/livre.jpg', 'x');
+        $free->profile()->update(['image' => 'profile-photos/livre.jpg']);
+
+        Livewire::actingAs($admin)
+            ->test(UserIndex::class)
+            ->set('selected', [(string) $free->id, (string) $paid->id, (string) $admin->id])
+            ->call('deleteSelected')
+            ->assertSet('selected', [])
+            ->assertDispatched('toast');
+
+        $this->assertDatabaseMissing('users', ['id' => $free->id]);
+        Storage::disk('public')->assertMissing('profile-photos/livre.jpg');
+        $this->assertDatabaseHas('users', ['id' => $paid->id]);
+        $this->assertDatabaseHas('users', ['id' => $admin->id]);
     }
 
     public function test_non_super_admin_cannot_change_role_or_plan_on_update()

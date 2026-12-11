@@ -13,6 +13,7 @@ use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Storage;
 use Livewire\Livewire;
 use Tests\TestCase;
 
@@ -167,6 +168,37 @@ class ProfileCardsTest extends TestCase
             ->call('deleteUser');
 
         $this->assertDatabaseMissing('users', ['id' => $admin->id]);
+    }
+
+    public function test_delete_user_form_removes_the_files_and_keeps_the_account_when_the_subscription_cannot_be_cancelled()
+    {
+        Storage::fake('public');
+        config(['cashier.secret' => null]);
+        $admin = $this->admin();
+        $admin->forceFill(['password' => Hash::make('secret-password'), 'stripe_id' => 'cus_teste'])->save();
+        $admin->subscriptions()->create(['type' => 'default', 'stripe_id' => 'sub_teste', 'stripe_status' => 'active', 'stripe_price' => 'price_teste', 'quantity' => 1]);
+        Storage::disk('public')->put('profile-photos/foto.jpg', 'x');
+        $admin->profile()->update(['image' => 'profile-photos/foto.jpg']);
+
+        Livewire::actingAs($admin)
+            ->test(DeleteUserForm::class)
+            ->set('password', 'secret-password')
+            ->call('deleteUser')
+            ->assertHasErrors('password');
+
+        $this->assertDatabaseHas('users', ['id' => $admin->id]);
+        Storage::disk('public')->assertExists('profile-photos/foto.jpg');
+
+        $admin->subscriptions()->delete();
+
+        Livewire::actingAs($admin)
+            ->test(DeleteUserForm::class)
+            ->set('password', 'secret-password')
+            ->call('deleteUser')
+            ->assertHasNoErrors();
+
+        $this->assertDatabaseMissing('users', ['id' => $admin->id]);
+        Storage::disk('public')->assertMissing('profile-photos/foto.jpg');
     }
 
     public function test_delete_user_form_rejects_wrong_password()

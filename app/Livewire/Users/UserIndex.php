@@ -2,11 +2,14 @@
 
 namespace App\Livewire\Users;
 
+use App\Actions\Users\DeleteUserAccount;
 use App\Models\User;
 use Illuminate\Pagination\LengthAwarePaginator;
+use Illuminate\Support\Facades\Log;
 use Livewire\Component;
 use Livewire\WithFileUploads;
 use Livewire\WithPagination;
+use Stripe\Exception\ApiErrorException;
 
 class UserIndex extends Component
 {
@@ -131,19 +134,44 @@ class UserIndex extends Component
     {
         // O administrador logado nunca entra na exclusão em massa.
         $ids = collect($this->selected)->reject(fn ($id) => (int) $id === auth()->id())->all();
-        $count = count($ids);
-        User::whereIn('id', $ids)->delete();
+        $deleteUserAccount = app(DeleteUserAccount::class);
+        $count = 0;
+        $failed = [];
+
+        // Mesma exclusão da conta pelo app: apaga os arquivos e cancela a assinatura Stripe. Quem não puder
+        // ter a assinatura cancelada não é excluído, e os demais seguem.
+        User::whereIn('id', $ids)->chunkById(100, function ($users) use ($deleteUserAccount, &$count, &$failed) {
+            foreach ($users as $user) {
+                try {
+                    $deleteUserAccount->execute($user);
+                    $count++;
+                } catch (ApiErrorException $e) {
+                    Log::error('Users panel: could not cancel the subscription', ['user_id' => $user->id, 'error' => $e->getMessage()]);
+                    $failed[] = $user->name;
+                }
+            }
+        });
         $this->clearSelection();
 
-        $message = $count === 1
-            ? 'O usuário selecionado foi excluído do sistema!'
-            : "{$count} usuários foram excluídos com sucesso!";
+        if ($count > 0 || $failed === []) {
+            $message = $count === 1
+                ? 'O usuário selecionado foi excluído do sistema!'
+                : "{$count} usuários foram excluídos com sucesso!";
 
-        $this->dispatch('toast', [
-            'type' => 'error',
-            'message' => $message,
-            'title' => 'Exclusão realizada',
-        ]);
+            $this->dispatch('toast', [
+                'type' => 'error',
+                'message' => $message,
+                'title' => 'Exclusão realizada',
+            ]);
+        }
+
+        if ($failed !== []) {
+            $this->dispatch('toast', [
+                'type' => 'error',
+                'message' => 'Não foi possível cancelar a assinatura de: '.implode(', ', $failed).'. Esses usuários não foram excluídos; tente novamente em instantes.',
+                'title' => 'Exclusão não concluída',
+            ]);
+        }
     }
 
     private function getUsersQuery()
@@ -351,13 +379,26 @@ class UserIndex extends Component
 
         if ($this->userToDelete) {
             $userName = $this->userToDelete->name;
-            $this->userToDelete->delete();
+            $deleteUserAccount = app(DeleteUserAccount::class);
 
-            $this->dispatch('toast', [
-                'type' => 'error',
-                'message' => 'O usuário "'.$userName.'" foi removido do sistema!',
-                'title' => 'Usuário excluído',
-            ]);
+            // Mesma exclusão da conta pelo app: apaga os arquivos e cancela a assinatura Stripe.
+            try {
+                $deleteUserAccount->execute($this->userToDelete);
+
+                $this->dispatch('toast', [
+                    'type' => 'error',
+                    'message' => 'O usuário "'.$userName.'" foi removido do sistema!',
+                    'title' => 'Usuário excluído',
+                ]);
+            } catch (ApiErrorException $e) {
+                Log::error('Users panel: could not cancel the subscription', ['user_id' => $this->userToDelete->id, 'error' => $e->getMessage()]);
+
+                $this->dispatch('toast', [
+                    'type' => 'error',
+                    'message' => 'Não foi possível cancelar a assinatura de "'.$userName.'" agora. O usuário não foi excluído; tente novamente em instantes.',
+                    'title' => 'Exclusão não concluída',
+                ]);
+            }
         }
 
         $this->confirmingDeletion = false;

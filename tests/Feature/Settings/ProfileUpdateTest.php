@@ -75,3 +75,20 @@ test('correct password must be provided to delete account', function () {
 
     expect($user->fresh())->not->toBeNull();
 });
+
+test('account is kept when the active subscription cannot be cancelled', function () {
+    config(['cashier.secret' => null]);
+    $user = User::factory()->create(['stripe_id' => 'cus_teste']);
+    $user->subscriptions()->create(['type' => 'default', 'stripe_id' => 'sub_teste', 'stripe_status' => 'active', 'stripe_price' => 'price_teste', 'quantity' => 1]);
+
+    $this->actingAs($user);
+
+    Volt::test('settings.delete-user-form')
+        ->set('password', 'password')
+        ->call('deleteUser')
+        ->assertHasErrors(['password'])
+        ->assertNoRedirect();
+
+    expect($user->fresh())->not->toBeNull();
+    expect(auth()->check())->toBeTrue();
+});
