@@ -6,6 +6,7 @@ use App\Events\MessageSent;
 use App\Http\Controllers\Controller;
 use App\Models\Message;
 use App\Models\User;
+use App\Support\SafeUpload;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Validator;
@@ -45,7 +46,7 @@ class MessageController extends Controller
             'recipient_id' => 'required|exists:users,id|different:'.$authUser->id,
             'content' => 'nullable|string|max:2000',
             'type' => 'nullable|string|in:text,image,video,audio,document',
-            'file' => 'nullable|file|max:10240', // 10MB max
+            'file' => ['nullable', 'file', 'max:10240', SafeUpload::of(SafeUpload::kindsForChatType($request->input('type')))], // 10MB max
         ]);
 
         if ($validator->fails()) {
@@ -66,7 +67,8 @@ class MessageController extends Controller
         if ($request->hasFile('file')) {
             // Disco `public` (storage/app/public, volume persistente em produção): o diretório `public/`
             // do contêiner não é gravável pelo www-data. O app resolve o caminho relativo à raiz do servidor.
-            $filePath = 'storage/'.$request->file('file')->store('messages/'.$type.'s', 'public');
+            $stored = SafeUpload::of(SafeUpload::kindsForChatType($type))->store($request->file('file'), 'messages/'.$type.'s');
+            $filePath = 'storage/'.$stored;
 
             if ($type === 'text') {
                 $type = 'document'; // Fallback if file provided but type is text

@@ -13,6 +13,7 @@ use App\Models\Post;
 use App\Models\User;
 use App\Support\ContentAccess;
 use App\Support\PrivacyZone;
+use App\Support\SafeUpload;
 use App\Traits\ResolvesActivityItems;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -381,13 +382,14 @@ class ActivityController extends Controller
     {
         $request->validate([
             'files' => 'required|array',
-            'files.*' => 'file|mimes:jpeg,png,jpg,gif,svg,webp,mp4,mov,avi,wmv,ogg,qt|max:102400', // 100MB max per file
+            // 100MB max per file. Sem svg (XSS na mesma origem); tipo e extensão conferidos por SafeUpload.
+            'files.*' => ['file', 'max:102400', SafeUpload::of(['image', 'video'])],
         ]);
 
         $paths = [];
         if ($request->hasFile('files')) {
             foreach ($request->file('files') as $file) {
-                $path = $file->store('activities_media', 'public');
+                $path = SafeUpload::of(['image', 'video'])->store($file, 'activities_media');
                 $paths[] = url('storage/'.$path);
             }
         }
