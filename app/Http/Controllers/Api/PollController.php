@@ -131,6 +131,13 @@ class PollController extends Controller
 
         $poll = Post::where('id', $cleanId)->where('type', 'poll')->firstOrFail();
         $user = $request->user();
+
+        // A opção precisa ser desta enquete (o id vem do cliente).
+        $option = $poll->pollOptions()->find($request->option_id);
+        if (! $option) {
+            return response()->json(['success' => false, 'message' => 'Opção inválida para esta enquete'], 422);
+        }
+
         $isMultiple = (bool) (is_array($poll->meta) && ($poll->meta['isMultiple'] ?? false));
 
         if (! $isMultiple && $poll->hasVoted($user)) {
@@ -145,8 +152,6 @@ class PollController extends Controller
         if ($poll->poll_expires_at && $poll->poll_expires_at->isPast()) {
             return response()->json(['success' => false, 'message' => 'Enquete expirada'], 400);
         }
-
-        $option = $poll->pollOptions()->find($request->option_id);
 
         $poll->pollVotes()->create([
             'user_id' => $user->id,
