@@ -7,6 +7,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Activity;
 use App\Models\Comment;
 use App\Models\Post;
+use App\Support\SafeUpload;
 use App\Traits\ResolvesActivityItems;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
@@ -41,7 +42,7 @@ class CommentController extends Controller
         $request->validate([
             'body' => 'nullable|string',
             'parent_id' => 'nullable|exists:comments,id',
-            'image' => 'nullable|file|max:10240', // Permite todos arquivos no app para evitar bloqueio MIME
+            'image' => ['nullable', 'file', 'max:10240', SafeUpload::of('image')], // o app só envia imagens
         ]);
 
         $item = $this->resolveItem($id);
@@ -49,7 +50,7 @@ class CommentController extends Controller
 
         $mediaPath = null;
         if ($request->hasFile('image')) {
-            $mediaPath = $request->file('image')->store('comments/media', 'public');
+            $mediaPath = SafeUpload::of('image')->store($request->file('image'), 'comments/media');
         }
 
         $comment = $item->comments()->create([
