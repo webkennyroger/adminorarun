@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Api\ActivityController;
 use App\Http\Controllers\Api\AuthController;
+use App\Http\Controllers\Api\ClientErrorController;
 use App\Http\Controllers\Api\ClubController;
 use App\Http\Controllers\Api\CommentController;
 use App\Http\Controllers\Api\LikeController;
@@ -26,6 +27,10 @@ Route::post('/login', [AuthController::class, 'login']);
 Route::post('/auth/google', [AuthController::class, 'googleLogin']);
 Route::post('/forgot-password', [PasswordResetController::class, 'sendResetLinkEmail']);
 Route::post('/reset-password', [PasswordResetController::class, 'reset']);
+
+// Relatório de erros não tratados do app (auth opcional; só grava em log)
+Route::post('/client-errors', [ClientErrorController::class, 'store'])
+    ->middleware('throttle:client-errors');
 
 // App Version Check
 Route::get('/app-version', function () {
