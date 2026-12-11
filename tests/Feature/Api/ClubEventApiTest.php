@@ -274,7 +274,11 @@ test('updating validates the payload and rejects cancelled events', function () 
     $this->actingAs($admin, 'sanctum')->putJson("/api/club-events/{$event->id}", ['title' => ''])
         ->assertStatus(422)->assertJsonValidationErrors('title');
     $this->actingAs($admin, 'sanctum')->putJson("/api/club-events/{$event->id}", ['starts_at' => '2020-01-01 06:00:00'])
-        ->assertStatus(422)->assertJsonValidationErrors('starts_at');
+        ->assertStatus(422)->assertJsonValidationErrors('starts_at')
+        ->assertJsonPath('errors.starts_at.0', 'O treino precisa ser marcado para uma data e hora futuras.');
+    $this->actingAs($admin, 'sanctum')->postJson("/api/clubs/{$club->id}/events", [])
+        ->assertStatus(422)
+        ->assertJsonPath('errors.title.0', fn ($message) => str_contains($message, 'título') && ! str_contains($message, 'title'));
     $this->actingAs($admin, 'sanctum')->putJson("/api/club-events/{$cancelled->id}", ['title' => 'x'])->assertStatus(422);
 });
 

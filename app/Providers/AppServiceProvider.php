@@ -98,9 +98,7 @@ class AppServiceProvider extends ServiceProvider
         RateLimiter::for('api-report', fn (Request $request) => $this->apiLimit(10, 60, $request));
 
         // Relatório de erros do app: poucos envios por minuto por IP.
-        RateLimiter::for('client-errors', function (Request $request) {
-            return Limit::perMinute(10)->by($request->ip());
-        });
+        RateLimiter::for('client-errors', fn (Request $request) => $this->apiLimit(10, 1, $request, 'client-errors:'.$request->ip()));
     }
 
     /**

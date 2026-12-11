@@ -48,6 +48,24 @@ class ClubEventController extends Controller
         ]);
     }
 
+    /** Nomes de campo e mensagens em português para os erros de validação (o app os mostra). */
+    private const VALIDATION_ATTRIBUTES = [
+        'title' => 'título',
+        'description' => 'descrição',
+        'starts_at' => 'data e hora',
+        'location_name' => 'local',
+        'latitude' => 'latitude',
+        'longitude' => 'longitude',
+        'distance_km' => 'distância',
+        'pace_note' => 'ritmo',
+        'lat' => 'latitude',
+        'lng' => 'longitude',
+    ];
+
+    private const VALIDATION_MESSAGES = [
+        'starts_at.after' => 'O treino precisa ser marcado para uma data e hora futuras.',
+    ];
+
     public function store(Request $request, Club $club): JsonResponse
     {
         if (! $this->isClubManager($club->getMemberRole(Auth::id()))) {
@@ -63,7 +81,7 @@ class ClubEventController extends Controller
             'longitude' => 'nullable|required_with:latitude|numeric|between:-180,180',
             'distance_km' => 'nullable|numeric|min:0.1|max:500',
             'pace_note' => 'nullable|string|max:100',
-        ]);
+        ], self::VALIDATION_MESSAGES, self::VALIDATION_ATTRIBUTES);
 
         $event = $club->events()->create([
             ...$validated,
@@ -107,7 +125,7 @@ class ClubEventController extends Controller
             'longitude' => 'nullable|required_with:latitude|numeric|between:-180,180',
             'distance_km' => 'nullable|numeric|min:0.1|max:500',
             'pace_note' => 'nullable|string|max:100',
-        ]);
+        ], self::VALIDATION_MESSAGES, self::VALIDATION_ATTRIBUTES);
 
         if (isset($validated['starts_at'])) {
             $validated['starts_at'] = $this->parseStartsAt($validated['starts_at']);
@@ -192,7 +210,7 @@ class ClubEventController extends Controller
         $validated = $request->validate([
             'lat' => 'nullable|required_with:lng|numeric|between:-90,90',
             'lng' => 'nullable|required_with:lat|numeric|between:-180,180',
-        ]);
+        ], self::VALIDATION_MESSAGES, self::VALIDATION_ATTRIBUTES);
 
         $attendee = $event->attendees()->where('user_id', Auth::id())->first();
         if ($attendee === null) {

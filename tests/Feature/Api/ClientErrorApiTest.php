@@ -121,5 +121,8 @@ test('limita a 10 envios por minuto por IP', function () {
         $this->postJson('/api/client-errors', clientErrorPayload())->assertNoContent();
     }
 
-    $this->postJson('/api/client-errors', clientErrorPayload())->assertTooManyRequests();
+    $this->postJson('/api/client-errors', clientErrorPayload())
+        ->assertTooManyRequests()
+        ->assertJsonPath('success', false)
+        ->assertJsonStructure(['message']);
 });
