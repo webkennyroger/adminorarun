@@ -18,6 +18,8 @@ use App\Http\Controllers\Api\StoryController;
 use App\Http\Controllers\Api\SubscriptionController;
 use App\Http\Controllers\Api\TrainingPlanController;
 use App\Http\Controllers\Api\UserController;
+use App\Http\Controllers\Api\UserDataController;
+use App\Models\UserDocument;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 
@@ -167,4 +169,10 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::post('/clubs/{id}/join', [ClubController::class, 'join']);
     Route::post('/clubs/{id}/leave', [ClubController::class, 'leave']);
     Route::get('/clubs/{id}/members', [ClubController::class, 'members']);
+});
+
+// Documentos do usuário sincronizados pelo app (tênis, metas, treinos salvos).
+Route::middleware('auth:sanctum')->prefix('user/data')->group(function () {
+    Route::get('/{key}', [UserDataController::class, 'show'])->whereIn('key', UserDocument::KEYS);
+    Route::put('/{key}', [UserDataController::class, 'update'])->whereIn('key', UserDocument::KEYS);
 });
