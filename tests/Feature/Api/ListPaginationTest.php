@@ -123,10 +123,10 @@ test('feed items keep the structure the app consumes', function () {
 test('feed query count does not grow with the number of items', function () {
     $me = User::factory()->create();
     seedFeed($me, 3, 3);
-    $few = queriesFor(fn () => $this->actingAs($me, 'sanctum')->getJson('/api/activities?feed=personal&per_page=20')->assertOk());
+    $few = queriesFor(fn () => $this->actingAs($me->fresh(), 'sanctum')->getJson('/api/activities?feed=personal&per_page=20')->assertOk());
 
     seedFeed($me, 8, 8, 4);
-    $many = queriesFor(fn () => $this->actingAs($me, 'sanctum')->getJson('/api/activities?feed=personal&per_page=20')->assertOk());
+    $many = queriesFor(fn () => $this->actingAs($me->fresh(), 'sanctum')->getJson('/api/activities?feed=personal&per_page=20')->assertOk());
 
     expect($many)->toBe($few);
 });
@@ -161,9 +161,9 @@ test('comments query count does not grow with comments and replies', function ()
     };
 
     $addComments(2);
-    $few = queriesFor(fn () => $this->actingAs($me, 'sanctum')->getJson("/api/posts/{$post->id}/comments")->assertOk());
+    $few = queriesFor(fn () => $this->actingAs($me->fresh(), 'sanctum')->getJson("/api/posts/{$post->id}/comments")->assertOk());
     $addComments(6);
-    $many = queriesFor(fn () => $this->actingAs($me, 'sanctum')->getJson("/api/posts/{$post->id}/comments")->assertOk());
+    $many = queriesFor(fn () => $this->actingAs($me->fresh(), 'sanctum')->getJson("/api/posts/{$post->id}/comments")->assertOk());
 
     expect($many)->toBe($few);
 });
@@ -240,9 +240,9 @@ test('conversations query count does not grow with the number of conversations',
     };
 
     $chat(2);
-    $few = queriesFor(fn () => $this->actingAs($me, 'sanctum')->getJson('/api/conversations')->assertOk()->assertJsonCount(2, 'data'));
+    $few = queriesFor(fn () => $this->actingAs($me->fresh(), 'sanctum')->getJson('/api/conversations')->assertOk()->assertJsonCount(2, 'data'));
     $chat(8);
-    $many = queriesFor(fn () => $this->actingAs($me, 'sanctum')->getJson('/api/conversations')->assertOk()->assertJsonCount(10, 'data'));
+    $many = queriesFor(fn () => $this->actingAs($me->fresh(), 'sanctum')->getJson('/api/conversations')->assertOk()->assertJsonCount(10, 'data'));
 
     expect($many)->toBe($few);
 });

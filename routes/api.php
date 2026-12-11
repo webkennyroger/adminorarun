@@ -183,16 +183,16 @@ Route::middleware(['auth:sanctum', 'active', 'throttle:api'])->group(function ()
     // Club group workouts API
     Route::controller(ClubEventController::class)->group(function () {
         Route::get('/clubs/{club}/events', 'index');
-        Route::post('/clubs/{club}/events', 'store');
-        Route::put('/club-events/{event}', 'update');
-        Route::delete('/club-events/{event}', 'destroy');
-        Route::post('/club-events/{event}/rsvp', 'rsvp');
-        Route::post('/club-events/{event}/check-in', 'checkIn');
+        Route::post('/clubs/{club}/events', 'store')->middleware('throttle:api-write');
+        Route::put('/club-events/{event}', 'update')->middleware('throttle:api-write');
+        Route::delete('/club-events/{event}', 'destroy')->middleware('throttle:api-write');
+        Route::post('/club-events/{event}/rsvp', 'rsvp')->middleware('throttle:api-write');
+        Route::post('/club-events/{event}/check-in', 'checkIn')->middleware('throttle:api-write');
     });
 });
 
 // Documentos do usuário sincronizados pelo app (tênis, metas, treinos salvos).
-Route::middleware('auth:sanctum')->prefix('user/data')->group(function () {
+Route::middleware(['auth:sanctum', 'active', 'throttle:api'])->prefix('user/data')->group(function () {
     Route::get('/{key}', [UserDataController::class, 'show'])->whereIn('key', UserDocument::KEYS);
-    Route::put('/{key}', [UserDataController::class, 'update'])->whereIn('key', UserDocument::KEYS);
+    Route::put('/{key}', [UserDataController::class, 'update'])->whereIn('key', UserDocument::KEYS)->middleware('throttle:api-write');
 });

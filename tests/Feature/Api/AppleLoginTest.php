@@ -105,6 +105,17 @@ test('a returning user is found by apple_id even when the token has no e-mail', 
     expect(User::count())->toBe(1);
 });
 
+test('a suspended account cannot sign in with Apple', function () {
+    $user = User::factory()->create(['apple_id' => '001234.apple.sub']);
+    $user->suspend();
+
+    $this->postJson('/api/auth/apple', ['identity_token' => appleToken($this->keys['private'])])
+        ->assertStatus(403)
+        ->assertJsonPath('error', 'account_suspended');
+
+    expect($user->tokens()->count())->toBe(0);
+});
+
 test('an existing account with the same verified e-mail is linked, not duplicated', function () {
     $user = User::factory()->create(['email' => 'corredor@example.com']);
 

@@ -3,7 +3,6 @@
 use App\Events\CommentPosted;
 use App\Events\LikeToggled;
 use App\Events\SaveToggled;
-use App\Models\ChatGroup;
 use App\Models\User;
 use Illuminate\Broadcasting\BroadcastManager;
 use Illuminate\Broadcasting\PrivateChannel;
@@ -59,14 +58,11 @@ test('the personal chat channel accepts only its owner', function () {
         ->and(canJoin($b, "chat.{$a->id}"))->toBeFalse();
 });
 
-test('a group chat channel accepts only members', function () {
-    [$member, $outsider] = User::factory()->count(2)->create();
-    $group = ChatGroup::create(['name' => 'Grupo', 'created_by' => $member->id]);
-    $group->members()->attach($member->id);
+test('the group chat channel is closed to everyone', function () {
+    [$a, $b] = User::factory()->count(2)->create();
 
-    expect(canJoin($member, "chat.group.{$group->id}"))->toBeTrue()
-        ->and(canJoin($outsider, "chat.group.{$group->id}"))->toBeFalse()
-        ->and(canJoin($member, 'chat.group.99999'))->toBeFalse();
+    expect(canJoin($a, 'chat.group.1'))->toBeFalse()
+        ->and(canJoin($b, 'chat.group.99999'))->toBeFalse();
 });
 
 test('like, comment and save events no longer use a public channel', function () {

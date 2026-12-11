@@ -1,6 +1,5 @@
 <?php
 
-use App\Models\ChatGroup;
 use App\Support\ContentAccess;
 use Illuminate\Support\Facades\Broadcast;
 
@@ -25,9 +24,10 @@ Broadcast::channel('chat.{id1}_{id2}', function ($user, $id1, $id2) {
     return ! ContentAccess::blockedBetween($user, $otherId);
 });
 
-// Grupo de chat: só membro do grupo.
+// Grupo de chat: o chat em grupo foi removido (não há modelo nem API de grupos); o canal nega todos
+// em vez de ficar aberto. Declarado antes de `chat.{id}`, que também casaria com este nome.
 Broadcast::channel('chat.group.{groupId}', function ($user, $groupId) {
-    return ChatGroup::whereKey($groupId)->whereHas('members', fn ($q) => $q->where('users.id', $user->id))->exists();
+    return false;
 });
 
 // Chat recebido por um usuário (MessageSent): só o próprio usuário.

@@ -101,6 +101,13 @@ class AppleAuthController extends Controller
             }
         }
 
+        if ($user->isSuspended()) {
+            return response()->json([
+                'message' => 'Conta suspensa. Entre em contato com o suporte.',
+                'error' => 'account_suspended',
+            ], 403);
+        }
+
         return response()->json([
             'access_token' => $user->createToken('auth_token')->plainTextToken,
             'token_type' => 'Bearer',
