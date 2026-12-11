@@ -4,6 +4,7 @@ namespace App\Events;
 
 use Illuminate\Broadcasting\Channel;
 use Illuminate\Broadcasting\InteractsWithSockets;
+use Illuminate\Broadcasting\PrivateChannel;
 use Illuminate\Contracts\Broadcasting\ShouldBroadcast;
 use Illuminate\Foundation\Events\Dispatchable;
 use Illuminate\Queue\SerializesModels;
@@ -16,13 +17,16 @@ class CommentPosted implements ShouldBroadcast
 
     public $comment;
 
+    protected $ownerId;
+
     /**
      * Create a new event instance.
      */
-    public function __construct($itemId, $comment)
+    public function __construct($itemId, $comment, $ownerId)
     {
         $this->item_id = $itemId;
         $this->comment = $comment;
+        $this->ownerId = $ownerId;
     }
 
     /**
@@ -33,7 +37,8 @@ class CommentPosted implements ShouldBroadcast
     public function broadcastOn(): array
     {
         return [
-            new Channel('timeline'),
+            // Canal privado do dono do item: nada de dados de usuário em canal público.
+            new PrivateChannel('App.Models.User.'.$this->ownerId),
         ];
     }
 

@@ -11,6 +11,8 @@ use App\Jobs\MatchSegmentsForActivity;
 use App\Models\Activity;
 use App\Models\Post;
 use App\Models\User;
+use App\Support\ContentAccess;
+use App\Support\PrivacyZone;
 use App\Traits\ResolvesActivityItems;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -51,8 +53,8 @@ class ActivityController extends Controller
             },
         ]);
 
-        // Nunca mostrar conteúdo de usuários que o usuário atual bloqueou.
-        $blockedUserIds = $user->blockedUsers()->pluck('users.id')->toArray();
+        // Nunca mostrar conteúdo de usuários que o usuário atual bloqueou nem de quem o bloqueou.
+        $blockedUserIds = ContentAccess::blockedIds($user);
         if (! empty($blockedUserIds)) {
             $activitiesQuery->whereNotIn('user_id', $blockedUserIds);
             $postsQuery->whereNotIn('user_id', $blockedUserIds);
@@ -472,6 +474,9 @@ class ActivityController extends Controller
         if (is_array($routePoints) && isset($routePoints['points'])) {
             $routePoints = $routePoints['points'];
         }
+
+        // Zona de privacidade: terceiros não recebem os primeiros/últimos metros do trajeto.
+        $routePoints = PrivacyZone::forViewer($routePoints, $user, $activity->user_id);
 
         // Garante que mediaPaths é sempre um array de strings
         $media = $activity->media ?? [];

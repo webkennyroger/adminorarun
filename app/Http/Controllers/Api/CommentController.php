@@ -7,6 +7,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Activity;
 use App\Models\Comment;
 use App\Models\Post;
+use App\Support\ContentAccess;
 use App\Traits\ResolvesActivityItems;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
@@ -20,6 +21,10 @@ class CommentController extends Controller
     {
         $item = $this->resolveItem($id);
         $user = $request->user();
+
+        if (! ContentAccess::canInteract($user, $item)) {
+            return response()->json(['success' => false, 'message' => 'Unauthorized'], 403);
+        }
 
         $comments = $item->comments()
             ->with(['user', 'likes', 'replies.user', 'replies.likes'])
@@ -47,6 +52,10 @@ class CommentController extends Controller
         $item = $this->resolveItem($id);
         $user = $request->user();
 
+        if (! ContentAccess::canInteract($user, $item)) {
+            return response()->json(['success' => false, 'message' => 'Unauthorized'], 403);
+        }
+
         $mediaPath = null;
         if ($request->hasFile('image')) {
             $mediaPath = $request->file('image')->store('comments/media', 'public');
@@ -69,7 +78,7 @@ class CommentController extends Controller
         }
 
         try {
-            event(new CommentPosted($prefixedId, $formattedComment));
+            event(new CommentPosted($prefixedId, $formattedComment, $item->user_id));
         } catch (\Throwable $e) {
             // Broadcast failure should not prevent comment creation
             Log::warning('CommentPosted broadcast failed: '.$e->getMessage());

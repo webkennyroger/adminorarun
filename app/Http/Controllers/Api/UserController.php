@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Models\Profile;
 use App\Models\User;
+use App\Support\ContentAccess;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
@@ -21,8 +22,9 @@ class UserController extends Controller
         // Get IDs of users already followed
         $followingIds = $user->following()->pluck('following_id')->toArray();
 
-        // Suggest users not followed and not the current user
+        // Suggest users not followed and not the current user (nem bloqueios nos dois sentidos)
         $suggested = User::whereNotIn('id', $followingIds)
+            ->whereNotIn('id', ContentAccess::blockedIds($user))
             ->where('id', '!=', $user->id)
             ->with('profile')
             ->limit(10)
@@ -87,6 +89,10 @@ class UserController extends Controller
             $user->following()->detach($userToFollow->id);
             $isFollowing = false;
         } else {
+            // Não é possível seguir quem bloqueou o usuário nem quem ele bloqueou.
+            if (ContentAccess::blockedBetween($user, $userToFollow->id)) {
+                return response()->json(['success' => false, 'message' => 'Unauthorized'], 403);
+            }
             $user->following()->attach($userToFollow->id);
             $isFollowing = true;
         }
@@ -131,7 +137,16 @@ class UserController extends Controller
         $currentUser = $request->user();
         $user = User::with(['profile'])->findOrFail($id);
 
+        // Bloqueio nos dois sentidos: o perfil some (404, sem revelar o bloqueio). Admin pode ver (moderação).
+        if (! $currentUser->isAdmin() && ContentAccess::blockedBetween($currentUser, $user->id)) {
+            return response()->json(['success' => false, 'message' => 'Not found'], 404);
+        }
+
+        // Só entram as atividades que a privacidade permite a quem está vendo.
+        $visiblePrivacies = ContentAccess::visiblePrivacies($currentUser, $user->id);
+
         $activities = $user->activities()
+            ->when($visiblePrivacies !== null, fn ($q) => $q->where(fn ($q) => $q->whereNull('privacy')->orWhereIn('privacy', $visiblePrivacies)))
             ->with(['likes', 'user.profile'])
             ->latest('start_time')
             ->limit(20)
