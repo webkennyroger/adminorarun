@@ -5,7 +5,7 @@ use App\Models\User;
 dataset('legal pages', [
     'termos' => ['terms.show', '/terms', 'Termos de Uso', ['O que é o Ora Run', 'Condutas proibidas', 'Lei aplicável e foro']],
     'privacidade' => ['policy.show', '/policy', 'Política de Privacidade', ['Localização (GPS)', 'LGPD', 'Seus direitos', 'Crianças e adolescentes']],
-    'exclusão' => ['account-deletion.show', '/account-deletion', 'Exclusão de conta', ['Como pedir a exclusão', 'O que é apagado', 'Prazo']],
+    'exclusão' => ['account-deletion.show', '/account-deletion', 'Exclusão de conta', ['Como excluir a conta', 'O que é apagado', 'O que pode ser mantido']],
 ]);
 
 beforeEach(function () {
@@ -70,3 +70,25 @@ test('legal pages carry no placeholder text', function (string $route) {
         ->assertDontSee('Conteúdo em construção')
         ->assertDontSee('[preencher');
 })->with(['terms.show', 'policy.show', 'account-deletion.show']);
+
+test('the account deletion page describes the in-app flow and no longer promises a waiting period', function () {
+    $this->get(route('account-deletion.show'))
+        ->assertOk()
+        ->assertSeeInOrder(['Perfil', 'Privacidade', 'Excluir conta', 'Excluir minha conta'])
+        ->assertSee('apagada na hora')
+        ->assertSee('Cópias de segurança do banco de dados')
+        ->assertDontSee('15 dias')
+        ->assertDontSee('Prazo');
+});
+
+test('the e-mail request alternative on the account deletion page only appears when the contact e-mail is configured', function () {
+    $this->get(route('account-deletion.show'))
+        ->assertDontSee('Não consegue entrar ou não tem mais o aplicativo?')
+        ->assertDontSee('mailto:', false);
+
+    config(['legal.contact_email' => 'contato@exemplo.test']);
+
+    $this->get(route('account-deletion.show'))
+        ->assertSee('Não consegue entrar ou não tem mais o aplicativo?')
+        ->assertSee('mailto:contato@exemplo.test?subject=Exclus%C3%A3o%20de%20conta', false);
+});
