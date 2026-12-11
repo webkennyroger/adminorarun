@@ -7,9 +7,11 @@ use Illuminate\Auth\Events\PasswordReset;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Password;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rules\Password as PasswordRule;
+use Throwable;
 
 class PasswordResetController extends Controller
 {
@@ -22,16 +24,20 @@ class PasswordResetController extends Controller
     {
         $request->validate(['email' => 'required|email']);
 
-        // We will send the password reset link to this user. Once we have attempted
-        // to send the link, we will examine the response then see the message we
-        // need to show to the user. Finally, we'll send out a proper response.
-        $status = Password::sendResetLink(
-            $request->only('email')
-        );
+        // The answer is always the same generic one, whether the email is
+        // registered, the request was throttled or the mail could not be sent,
+        // so the endpoint cannot be used to find out which emails have an account.
+        try {
+            Password::sendResetLink(
+                $request->only('email')
+            );
+        } catch (Throwable $e) {
+            Log::error('Password reset link could not be sent: '.$e->getMessage());
+        }
 
-        return $status === Password::RESET_LINK_SENT
-                    ? response()->json(['status' => __($status)])
-                    : response()->json(['email' => __($status)], 422);
+        return response()->json([
+            'status' => __('If the email is registered, we will send the password reset link.'),
+        ]);
     }
 
     /**
