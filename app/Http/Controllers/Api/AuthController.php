@@ -191,7 +191,7 @@ class AuthController extends Controller
     /**
      * Exclui a conta do usuário autenticado e os arquivos que ele enviou.
      *
-     * Confirmação: conta com senha própria envia `password`; conta criada pelo Google (tem `google_id` e a senha
+     * Confirmação: conta com senha própria envia `password`; conta social (Google ou Apple: tem `google_id`/`apple_id` e a senha
      * é um valor aleatório que o usuário nunca viu) pode enviar, no lugar, o `email` da conta digitado.
      * Admin e manager não podem se excluir por aqui, para não derrubar o acesso ao painel.
      */
@@ -211,15 +211,16 @@ class AuthController extends Controller
         ]);
 
         $passwordOk = $request->filled('password') && Hash::check($request->input('password'), $user->password);
-        $emailOk = $user->google_id
+        $isSocial = $user->google_id || $user->apple_id;
+        $emailOk = $isSocial
             && $request->filled('email')
             && strtolower(trim($request->input('email'))) === strtolower(trim($user->email));
 
         if (! $passwordOk && ! $emailOk) {
-            $field = $user->google_id ? 'email' : 'password';
+            $field = $isSocial ? 'email' : 'password';
 
             throw ValidationException::withMessages([
-                $field => [$user->google_id ? 'O e-mail informado não é o da conta.' : 'A senha informada está incorreta.'],
+                $field => [$isSocial ? 'O e-mail informado não é o da conta.' : 'A senha informada está incorreta.'],
             ]);
         }
 
