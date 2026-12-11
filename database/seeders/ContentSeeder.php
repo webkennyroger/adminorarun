@@ -58,7 +58,7 @@ class ContentSeeder extends Seeder
         foreach ($activities as $data) {
             Activity::create([
                 'user_id' => $user->id,
-                'app_id' => 'mere_generated_'.uniqid(),
+                'app_id' => 'ora_generated_'.uniqid(),
                 'title' => $data['title'],
                 'sport_type' => $data['sport_type'],
                 'start_time' => $data['start_time'],

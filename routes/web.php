@@ -2,7 +2,6 @@
 
 use App\Http\Controllers\Auth\GoogleAuthController;
 use App\Http\Controllers\BillingController;
-use App\Livewire\Admin\UiShowcase;
 use App\Livewire\Categories\CategoryIndex;
 use App\Livewire\Challenges\ChallengeIndex;
 use App\Livewire\Clubs\ClubIndex;
@@ -123,11 +122,6 @@ Route::middleware(['auth', 'check.admin.or.manager'])->group(function () {
         return response()->json(['success' => true]);
     })->name('api.events.destroy');
 
-    // Vitrine dos componentes do painel (fora do menu): só em desenvolvimento e testes, não vai para produção
-    if (app()->environment(['local', 'testing'])) {
-        Route::get('/admin/ui', UiShowcase::class)->name('admin.ui');
-    }
-
     // Rota de Gerenciamento de Desafios Mensais (Admin)
     Route::get('/admin/challenges', ChallengeIndex::class)->name('admin.challenges.index');
 
@@ -205,15 +199,6 @@ Route::middleware(['auth', 'check.admin.or.manager'])->group(function () {
 
         return redirect()->route('support.show', $support)->with('message', 'Status atualizado com sucesso!');
     })->name('support.update-status');
-    // Rota de Redirecionamento de Suporte (Legado)
-    Route::redirect('/support-show', '/support');
-
-    // Rotas de faq
-    Route::view('/faq', 'pages.faq')->name('faq');
-
-    // Rotas de coming
-    Route::view('/coming', 'pages.coming-soon')->name('coming');
-
     // Profile Settings Routes
     Route::get('profile/edit', UserProfileEdit::class)->name('profile.edit');
     Volt::route('settings/password', 'settings.password')->name('user-password.edit');

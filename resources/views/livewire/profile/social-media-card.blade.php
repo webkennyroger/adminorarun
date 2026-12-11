@@ -6,7 +6,7 @@
         'x' => ['X (Twitter)', 'https://x.com/'],
         'youtube' => ['YouTube', 'https://www.youtube.com/'],
         'tiktok' => ['TikTok', 'https://www.tiktok.com/@'],
-        'mere' => ['Mere', null],
+        'mere' => ['Link extra', null],
     ];
 @endphp
 
@@ -43,7 +43,7 @@
                     <x-ui.input wire:model="x" type="text" label="X (Twitter)" placeholder="seu_usuario" :error="$errors->first('x')" />
                     <x-ui.input wire:model="youtube" type="text" label="YouTube" placeholder="seu_canal" :error="$errors->first('youtube')" />
                     <x-ui.input wire:model="tiktok" type="text" label="TikTok" placeholder="@seu_usuario" :error="$errors->first('tiktok')" />
-                    <x-ui.input wire:model="mere" type="text" label="Mere" placeholder="URL ou usuário" :error="$errors->first('mere')" />
+                    <x-ui.input wire:model="mere" type="text" label="Link extra" placeholder="URL ou usuário" :error="$errors->first('mere')" />
                 </div>
             </x-admin.form-section>
         </form>
