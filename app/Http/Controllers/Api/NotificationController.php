@@ -113,6 +113,8 @@ class NotificationController extends Controller
                     match (true) {
                         $item instanceof Comment => $item->body,
                         $item instanceof Activity => $item->title,
+                        // Enquete: o título é a pergunta; o conteúdo é só a descrição.
+                        $item->type === 'poll' => $item->title ?: $item->content,
                         default => $item->content ?: $item->title,
                     },
                     $like->created_at,

@@ -56,6 +56,24 @@ test('lists likes, comments, followers and messages in the format the app expect
     expect(strtotime($byType['like']['created_at']))->not->toBeFalse();
 });
 
+test('a like on a poll shows the poll title, not its description', function () {
+    $me = User::factory()->create();
+    $other = User::factory()->create();
+    $poll = Post::factory()->create([
+        'user_id' => $me->id,
+        'type' => 'poll',
+        'title' => 'Qual o melhor horário de treino?',
+        'content' => 'Descrição longa da enquete',
+    ]);
+    $poll->likes()->create(['user_id' => $other->id]);
+
+    $this->actingAs($me, 'sanctum')->getJson('/api/notifications')
+        ->assertOk()
+        ->assertJsonCount(1, 'data')
+        ->assertJsonPath('data.0.content', 'curtiu sua enquete')
+        ->assertJsonPath('data.0.context_content', 'Qual o melhor horário de treino?');
+});
+
 test('only notifications about the authenticated user are listed', function () {
     $me = User::factory()->create();
     $other = User::factory()->create();
