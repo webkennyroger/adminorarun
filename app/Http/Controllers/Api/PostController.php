@@ -68,6 +68,7 @@ class PostController extends Controller
         $validator = Validator::make($request->all(), [
             'content' => 'nullable|string',
             'title' => 'nullable|string',
+            'mediaPaths' => 'nullable|array',
             'privacy' => 'nullable|in:public,friends,private',
         ]);
 
@@ -78,6 +79,7 @@ class PostController extends Controller
         $item = (new UpdatePost)->execute($item, [
             'title' => $request->title,
             'content' => $request->input('content') ?? $request->input('notes') ?? $request->input('description'),
+            'media' => $request->mediaPaths,
             'privacy' => $request->privacy,
         ]);
 

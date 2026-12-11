@@ -64,11 +64,9 @@ class MessageController extends Controller
         $filePath = null;
 
         if ($request->hasFile('file')) {
-            $file = $request->file('file');
-            $fileName = time().'_'.$file->getClientOriginalName();
-            $path = 'messages/'.$type.'s';
-            $file->move(public_path($path), $fileName);
-            $filePath = $path.'/'.$fileName;
+            // Disco `public` (storage/app/public, volume persistente em produção): o diretório `public/`
+            // do contêiner não é gravável pelo www-data. O app resolve o caminho relativo à raiz do servidor.
+            $filePath = 'storage/'.$request->file('file')->store('messages/'.$type.'s', 'public');
 
             if ($type === 'text') {
                 $type = 'document'; // Fallback if file provided but type is text
