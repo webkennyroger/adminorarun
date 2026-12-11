@@ -73,6 +73,15 @@ return [
             'replace_placeholders' => true,
         ],
 
+        // Erros não tratados enviados pelo app (POST /api/client-errors).
+        'client_errors' => [
+            'driver' => 'daily',
+            'path' => storage_path('logs/client_errors.log'),
+            'level' => 'error',
+            'days' => 14,
+            'replace_placeholders' => true,
+        ],
+
         'slack' => [
             'driver' => 'slack',
             'url' => env('LOG_SLACK_WEBHOOK_URL'),
