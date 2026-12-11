@@ -129,7 +129,7 @@ class StatsController extends Controller
                     ->where('start_time', '<=', $challenge->end_date)
                     ->sum('distance') / 1000; // km
 
-                $progress = min(($userProgress / $challenge->goal_km) * 100, 100);
+                $progress = $challenge->goal_km > 0 ? min(($userProgress / $challenge->goal_km) * 100, 100) : 0;
 
                 return [
                     'id' => $challenge->id,
@@ -184,7 +184,7 @@ class StatsController extends Controller
                         ->where('start_time', '<=', $challenge->end_date)
                         ->sum('distance') / 1000; // km
 
-                    $progress = min(($userProgress / $challenge->goal_km) * 100, 100);
+                    $progress = $challenge->goal_km > 0 ? min(($userProgress / $challenge->goal_km) * 100, 100) : 0;
                     $data['current_km'] = round($userProgress, 1);
                     $data['progress'] = round($progress, 0);
                     $data['tier'] = $this->getTier($progress);
