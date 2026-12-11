@@ -1,10 +1,12 @@
 <?php
 
 use App\Models\Activity;
+use App\Models\Club;
 use App\Models\Comment;
 use App\Models\Like;
 use App\Models\Message;
 use App\Models\Post;
+use App\Models\Schedule;
 use App\Models\Story;
 use App\Models\User;
 use Illuminate\Support\Facades\Storage;
@@ -220,4 +222,130 @@ test('nothing is deleted when the active subscription cannot be cancelled', func
 
     expect(User::find($this->user->id))->not->toBeNull();
     Storage::disk('public')->assertExists($file);
+});
+
+describe('files of records that the database removes together with the account', function () {
+    function deleteAccountAs($test, User $user): void
+    {
+        $test->actingAs($user, 'sanctum')->deleteJson('/api/user', ['password' => 'password'])->assertOk();
+    }
+
+    test('attachments of received messages are removed, and sent ones to the same file elsewhere are not', function () {
+        $received = storedFile('messages/images/recebida.jpg');
+        $shared = storedFile('messages/images/compartilhada.jpg');
+        $between = User::factory()->create();
+        Message::create(['sender_id' => $this->other->id, 'receiver_id' => $this->user->id, 'content' => 'a', 'type' => 'image', 'file_path' => 'storage/'.$received]);
+        Message::create(['sender_id' => $this->other->id, 'receiver_id' => $this->user->id, 'content' => 'b', 'type' => 'image', 'file_path' => 'storage/'.$shared]);
+        // Uma mensagem entre outras duas pessoas, que continua existindo, aponta para o mesmo arquivo.
+        Message::create(['sender_id' => $this->other->id, 'receiver_id' => $between->id, 'content' => 'c', 'type' => 'image', 'file_path' => 'storage/'.$shared]);
+
+        deleteAccountAs($this, $this->user);
+
+        expect(Message::where('receiver_id', $this->user->id)->count())->toBe(0);
+        Storage::disk('public')->assertMissing($received);
+        Storage::disk('public')->assertExists($shared);
+    });
+
+    test('images of comments by other people on the posts, activities and comments of the user are removed', function () {
+        $onPost = storedFile('comments/media/no-post.jpg');
+        $onActivity = storedFile('comments/media/na-atividade.jpg');
+        $reply = storedFile('comments/media/filha.jpg');
+        $deepReply = storedFile('comments/media/neta.jpg');
+        $kept = storedFile('comments/media/em-post-de-outro.jpg');
+
+        $post = Post::factory()->create(['user_id' => $this->user->id, 'type' => 'post']);
+        $activity = Activity::factory()->create(['user_id' => $this->user->id]);
+        $otherPost = Post::factory()->create(['user_id' => $this->other->id, 'type' => 'post']);
+        $make = fn (array $attributes) => Comment::create($attributes + ['user_id' => $this->other->id, 'body' => 'x']);
+
+        $make(['commentable_id' => $post->id, 'commentable_type' => Post::class, 'media_path' => $onPost]);
+        $make(['commentable_id' => $activity->id, 'commentable_type' => Activity::class, 'media_path' => $onActivity]);
+        // Resposta de outra pessoa a um comentário do usuário em um post de outra pessoa, e a resposta a ela.
+        $own = $make(['user_id' => $this->user->id, 'commentable_id' => $otherPost->id, 'commentable_type' => Post::class]);
+        $answer = $make(['commentable_id' => $otherPost->id, 'commentable_type' => Post::class, 'parent_id' => $own->id, 'media_path' => $reply]);
+        $make(['commentable_id' => $otherPost->id, 'commentable_type' => Post::class, 'parent_id' => $answer->id, 'media_path' => $deepReply]);
+        // Comentário de outra pessoa no post de outra pessoa: fica.
+        $survivor = $make(['commentable_id' => $otherPost->id, 'commentable_type' => Post::class, 'media_path' => $kept]);
+
+        deleteAccountAs($this, $this->user);
+
+        foreach ([$onPost, $onActivity, $reply, $deepReply] as $path) {
+            Storage::disk('public')->assertMissing($path);
+        }
+        Storage::disk('public')->assertExists($kept);
+        expect(Comment::find($survivor->id))->not->toBeNull();
+    });
+
+    test('a comment image that a living comment also uses is kept', function () {
+        $shared = storedFile('comments/media/igual.jpg');
+        $post = Post::factory()->create(['user_id' => $this->user->id, 'type' => 'post']);
+        $otherPost = Post::factory()->create(['user_id' => $this->other->id, 'type' => 'post']);
+        Comment::create(['user_id' => $this->other->id, 'body' => 'x', 'media_path' => $shared, 'commentable_id' => $post->id, 'commentable_type' => Post::class]);
+        Comment::create(['user_id' => $this->other->id, 'body' => 'y', 'media_path' => $shared, 'commentable_id' => $otherPost->id, 'commentable_type' => Post::class]);
+
+        deleteAccountAs($this, $this->user);
+
+        Storage::disk('public')->assertExists($shared);
+    });
+
+    test('images of clubs created by the user are removed, including soft deleted ones, and a living club keeps its own', function () {
+        $cover = storedFile('clubs/capa.jpg');
+        $avatar = storedFile('clubs/avatar.jpg');
+        $trashed = storedFile('clubs/apagado.jpg');
+        $shared = storedFile('clubs/compartilhada.jpg');
+        $others = storedFile('clubs/de-outro.jpg');
+
+        Club::factory()->create(['creator_id' => $this->user->id, 'image' => $cover, 'avatar' => $avatar]);
+        Club::factory()->create(['creator_id' => $this->user->id, 'image' => $trashed, 'avatar' => 'assets/images/defaults/club_avatar.png'])->delete();
+        Club::factory()->create(['creator_id' => $this->user->id, 'image' => $shared]);
+        $otherClub = Club::factory()->create(['creator_id' => $this->other->id, 'image' => $others, 'avatar' => $shared]);
+
+        deleteAccountAs($this, $this->user);
+
+        expect(Club::withTrashed()->where('creator_id', $this->user->id)->count())->toBe(0);
+        foreach ([$cover, $avatar, $trashed] as $path) {
+            Storage::disk('public')->assertMissing($path);
+        }
+        Storage::disk('public')->assertExists($shared);
+        Storage::disk('public')->assertExists($others);
+        expect(Club::find($otherClub->id))->not->toBeNull();
+    });
+
+    test('photos of scheduled events of the user are removed and another event keeps its own', function () {
+        $photo = storedFile('events/foto.jpg');
+        $shared = storedFile('events/igual.jpg');
+        $others = storedFile('events/de-outro.jpg');
+        Schedule::factory()->create(['user_id' => $this->user->id, 'photo' => $photo]);
+        Schedule::factory()->create(['user_id' => $this->user->id, 'photo' => $shared]);
+        Schedule::factory()->create(['user_id' => $this->other->id, 'photo' => $shared]);
+        Schedule::factory()->create(['user_id' => $this->other->id, 'photo' => $others]);
+
+        deleteAccountAs($this, $this->user);
+
+        Storage::disk('public')->assertMissing($photo);
+        Storage::disk('public')->assertExists($shared);
+        Storage::disk('public')->assertExists($others);
+    });
+
+    test('a file that a post of another user references is kept whatever record it came from', function () {
+        $received = storedFile('messages/images/no-post.jpg');
+        Message::create(['sender_id' => $this->other->id, 'receiver_id' => $this->user->id, 'content' => 'a', 'type' => 'image', 'file_path' => 'storage/'.$received]);
+        Post::factory()->create(['user_id' => $this->other->id, 'type' => 'post', 'media' => [url('storage/'.$received)]]);
+
+        deleteAccountAs($this, $this->user);
+
+        Storage::disk('public')->assertExists($received);
+    });
+
+    test('missing files of cascaded records do not break the deletion', function () {
+        Message::create(['sender_id' => $this->other->id, 'receiver_id' => $this->user->id, 'content' => 'a', 'type' => 'image', 'file_path' => 'storage/messages/images/sumiu.jpg']);
+        Club::factory()->create(['creator_id' => $this->user->id, 'image' => 'clubs/sumiu.jpg', 'avatar' => 'clubs/sumiu-avatar.jpg']);
+        Schedule::factory()->create(['user_id' => $this->user->id, 'photo' => 'events/sumiu.jpg']);
+        $post = Post::factory()->create(['user_id' => $this->user->id, 'type' => 'post']);
+        Comment::create(['user_id' => $this->other->id, 'body' => 'x', 'media_path' => 'comments/media/sumiu.jpg', 'commentable_id' => $post->id, 'commentable_type' => Post::class]);
+
+        deleteAccountAs($this, $this->user);
+
+        expect(User::find($this->user->id))->toBeNull();
+    });
 });

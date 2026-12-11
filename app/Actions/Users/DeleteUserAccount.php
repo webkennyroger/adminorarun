@@ -3,9 +3,12 @@
 namespace App\Actions\Users;
 
 use App\Models\Activity;
+use App\Models\Club;
 use App\Models\Comment;
 use App\Models\Message;
 use App\Models\Post;
+use App\Models\Profile;
+use App\Models\Schedule;
 use App\Models\Story;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
@@ -20,6 +23,11 @@ use Illuminate\Support\Facades\Storage;
  * sessões, assinaturas, e o que depende dos hooks dos modelos: curtidas e comentários de outros usuários em
  * posts, atividades e comentários do usuário). Os caminhos dos arquivos são coletados antes, para que existam
  * depois do delete, e os arquivos só são removidos do disco `public` depois do commit.
+ *
+ * Além do que o usuário enviou, vão embora os arquivos que só existiam por registros que somem junto com ele:
+ * anexos das mensagens recebidas, imagens de comentários de outras pessoas em posts, atividades e comentários
+ * dele, imagens de clubes que ele criou e fotos de seus eventos agendados. Um arquivo que ainda é referenciado
+ * por um registro que continua existindo é mantido.
  */
 class DeleteUserAccount
 {
@@ -27,7 +35,7 @@ class DeleteUserAccount
      * Pastas do disco `public` de onde os arquivos do usuário podem ser removidos. Um caminho fora delas
      * (ou com `..`) é ignorado, para nunca apagar algo que não seja um upload do app.
      */
-    private const MEDIA_DIRECTORIES = ['activities_media/', 'comments/media/', 'messages/', 'stories/', 'profile-photos/', 'profiles/', 'covers/'];
+    private const MEDIA_DIRECTORIES = ['activities_media/', 'comments/media/', 'messages/', 'stories/', 'profile-photos/', 'profiles/', 'covers/', 'clubs/', 'events/'];
 
     /**
      * Cancela a assinatura Stripe ativa (se houver) antes de qualquer exclusão: se o Stripe falhar, a exceção
@@ -74,7 +82,6 @@ class DeleteUserAccount
             $user->profile?->cover_image,
             ...Story::where('user_id', $user->id)->pluck('image_url')->all(),
             ...Message::where('sender_id', $user->id)->whereNotNull('file_path')->pluck('file_path')->all(),
-            ...Comment::where('user_id', $user->id)->whereNotNull('media_path')->pluck('media_path')->all(),
         ];
 
         // `media` guarda URLs enviadas pelo cliente: um arquivo que outro usuário também referencia não é apagado.
@@ -88,6 +95,22 @@ class DeleteUserAccount
             }
         }
 
+        // Registros que somem por cascata (inclusive de outras pessoas): o arquivo só é apagado se nenhum
+        // registro que continua existindo o referencia.
+        ['media' => $commentMedia, 'doomed' => $doomedComments] = $this->cascadedComments($user);
+        $cascaded = [
+            ...Message::where('receiver_id', $user->id)->where('sender_id', '!=', $user->id)->whereNotNull('file_path')->pluck('file_path')->all(),
+            ...$commentMedia,
+            ...Club::withTrashed()->where('creator_id', $user->id)->get(['image', 'avatar'])->flatMap(fn ($club) => [$club->image, $club->avatar])->all(),
+            ...Schedule::where('user_id', $user->id)->whereNotNull('photo')->pluck('photo')->all(),
+        ];
+
+        foreach ($cascaded as $candidate) {
+            if (is_string($candidate) && $this->relativePath($candidate) !== null && ! $this->isReferencedElsewhere($candidate, $user, $doomedComments)) {
+                $candidates[] = $candidate;
+            }
+        }
+
         $paths = [];
         foreach ($candidates as $candidate) {
             $path = $this->relativePath($candidate);
@@ -97,6 +120,46 @@ class DeleteUserAccount
         }
 
         return array_values($paths);
+    }
+
+    /**
+     * Comentários que somem com a conta: os do usuário, os de qualquer pessoa em posts e atividades dele e as
+     * respostas a todos eles (em qualquer nível), já que os hooks e as chaves estrangeiras apagam a árvore inteira.
+     *
+     * @return array{media: list<string>, doomed: array<string, int>} `doomed` conta, por nome de arquivo, quantos
+     *                                                                desses comentários o usam
+     */
+    private function cascadedComments(User $user): array
+    {
+        $ids = Comment::where('user_id', $user->id)
+            ->orWhere(fn ($query) => $query->where('commentable_type', Post::class)->whereIn('commentable_id', Post::where('user_id', $user->id)->select('id')))
+            ->orWhere(fn ($query) => $query->where('commentable_type', Activity::class)->whereIn('commentable_id', Activity::where('user_id', $user->id)->select('id')))
+            ->pluck('id')
+            ->all();
+
+        $media = [];
+        $doomed = [];
+        $seen = [];
+        while ($ids !== []) {
+            $ids = array_values(array_diff($ids, $seen));
+            $seen = [...$seen, ...$ids];
+            $next = [];
+
+            foreach (array_chunk($ids, 500) as $chunk) {
+                foreach (Comment::whereIn('id', $chunk)->get(['id', 'media_path']) as $comment) {
+                    if (is_string($comment->media_path) && $comment->media_path !== '') {
+                        $media[] = $comment->media_path;
+                        $name = basename($comment->media_path);
+                        $doomed[$name] = ($doomed[$name] ?? 0) + 1;
+                    }
+                }
+                $next = [...$next, ...Comment::whereIn('parent_id', $chunk)->pluck('id')->all()];
+            }
+
+            $ids = $next;
+        }
+
+        return ['media' => $media, 'doomed' => $doomed];
     }
 
     /**
@@ -144,6 +207,31 @@ class DeleteUserAccount
 
         return Post::where('user_id', '!=', $user->id)->where('media', 'like', $like)->exists()
             || Activity::where('user_id', '!=', $user->id)->where('media', 'like', $like)->exists();
+    }
+
+    /**
+     * Um arquivo de registro que some por cascata é mantido se algum registro que continua existindo o usa: post ou
+     * atividade de outra pessoa (a URL é enviada pelo cliente), mensagem entre outras pessoas, comentário fora da
+     * árvore apagada, clube, evento, story ou perfil de outra pessoa.
+     *
+     * @param  array<string, int>  $doomedComments  comentários apagados que usam cada nome de arquivo
+     */
+    private function isReferencedElsewhere(string $value, User $user, array $doomedComments): bool
+    {
+        $name = basename((string) parse_url($value, PHP_URL_PATH));
+        if ($name === '') {
+            return false;
+        }
+
+        $like = '%'.$name.'%';
+
+        return $this->isReferencedByOthers($value, $user)
+            || Message::where('sender_id', '!=', $user->id)->where('receiver_id', '!=', $user->id)->where('file_path', 'like', $like)->exists()
+            || Comment::where('media_path', 'like', $like)->count() > ($doomedComments[$name] ?? 0)
+            || Club::withTrashed()->where('creator_id', '!=', $user->id)->where(fn ($query) => $query->where('image', 'like', $like)->orWhere('avatar', 'like', $like))->exists()
+            || Schedule::where('user_id', '!=', $user->id)->where('photo', 'like', $like)->exists()
+            || Story::where('user_id', '!=', $user->id)->where('image_url', 'like', $like)->exists()
+            || Profile::where('user_id', '!=', $user->id)->where(fn ($query) => $query->where('image', 'like', $like)->orWhere('cover_image', 'like', $like))->exists();
     }
 
     /**
