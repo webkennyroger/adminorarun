@@ -13,8 +13,8 @@ Caddy do ORAX (FrankenPHP/Caddy, escuta 80/443 e faz o HTTPS)
    │  reverse_proxy pela rede Docker externa  oraxadmin_default
    ▼
 adminorarun-app-1  (FrankenPHP, HTTP puro na porta 80)
-   ├── volume adminorarun_sqlite   → banco (usuários, atividades, sessões, cache)
-   ├── volume adminorarun_storage  → storage do Laravel (logs de arquivo, cache de views)
+   ├── volume adminorarun_sqlite   → banco (usuários, atividades; sessões e cache só se o env pedir `database`)
+   ├── volume adminorarun_storage  → storage do Laravel (uploads em app/public, sessões e cache em arquivo, cache de views)
 ```
 
 - Projeto compose `adminorarun`, serviço `app`, contêiner `adminorarun-app-1`, imagem `adminorarun-admin:latest`.
@@ -48,7 +48,8 @@ Tudo fica em `.env.docker` (não versionado; modelo em `.env.docker.example`). R
 |---|---|
 | Aplicação | `APP_KEY`, `APP_URL` (https), `APP_ENV=production`, `APP_DEBUG=false`, `TRUSTED_PROXIES` |
 | Logs | `LOG_CHANNEL=stderr` (ver com `docker compose logs`) |
-| Banco (sqlite) | `DB_CONNECTION=sqlite`, `DB_DATABASE=/app/database/sqlite/database.sqlite` |
+| Banco (sqlite) | `DB_CONNECTION=sqlite`, `DB_DATABASE=/app/database/sqlite/database.sqlite`; opcionais `DB_JOURNAL_MODE` (padrão `WAL`), `DB_BUSY_TIMEOUT` (padrão `5000` ms), `DB_SYNCHRONOUS` (padrão `NORMAL`) |
+| Sessão e cache | `SESSION_DRIVER` e `CACHE_STORE` (padrão `file`; ver "Sessão e cache fora do sqlite") |
 | Primeiro administrador | `ADMIN_EMAIL`, `ADMIN_PASSWORD` |
 | Compose | `ADMINORARUN_BIND_ADDRESS`, `ADMINORARUN_HTTP_PORT`, `ADMINORARUN_PROXY_NETWORK` |
 
@@ -100,13 +101,13 @@ cd /opt/adminorarun
 
 O script, em ordem:
 
-1. backup do sqlite do painel (`VACUUM INTO`, em `/opt/adminorarun/backups`, mantendo os 14 mais recentes);
+1. backup do sqlite do painel (`VACUUM INTO`, em `/opt/adminorarun/backups`, mantendo os 14 mais recentes; com `ADMINORARUN_BACKUP_MEDIA=1` também a mídia);
 2. `git fetch` + `git reset --hard origin/<branch>` (o `.env.docker` não é versionado e permanece);
 3. guarda a imagem atual como `adminorarun-admin:previous` (só se o build gerar uma imagem diferente);
 4. `docker compose build` e `docker compose up -d --no-build`;
 5. espera o healthcheck ficar `healthy` (até 120 s). Se falhar e houver versão anterior, volta sozinho para ela.
 
-Opções: `--no-backup`, `--no-git` (usa a árvore como está), `--backup` (só o backup), `--rollback`.
+Opções: `--no-backup`, `--no-git` (usa a árvore como está), `--backup` (só o backup), `--backup-media` (só a mídia), `--rollback`.
 
 ## Rollback
 
@@ -118,24 +119,94 @@ Reaponta `adminorarun-admin:latest` para `adminorarun-admin:previous` e sobe sem
 sqlite não são desfeitas; se uma migração nova precisar ser revertida, restaure o backup (abaixo) com o
 contêiner parado.
 
-## Backup e restauração do sqlite
+## SQLite, sessão e cache
+
+- **SQLite robusto:** a conexão sqlite usa por padrão `journal_mode=WAL`, `busy_timeout=5000` e
+  `synchronous=NORMAL` (`config/database.php`; ajustáveis por `DB_JOURNAL_MODE`, `DB_BUSY_TIMEOUT`,
+  `DB_SYNCHRONOUS`). O WAL cria `database.sqlite-wal`/`-shm` ao lado do banco, no mesmo volume. O backup
+  (`VACUUM INTO`) é consistente com WAL; **nunca copie só o `.sqlite` de um banco em uso**, e ao restaurar os
+  `-wal`/`-shm` antigos precisam sair (o `scripts/restore.sh` já os afasta).
+- **Sessão e cache fora do sqlite:** os padrões agora são `SESSION_DRIVER=file` e `CACHE_STORE=file` (em
+  `storage/framework/...`, no volume `storage`), para que cada requisição não dispute o único escritor do sqlite.
+  O `.env.docker` do servidor continua com `database` explícito e **precisa ser trocado** para valer:
+  `SESSION_DRIVER=file` e `CACHE_STORE=file` (e o mesmo em `.env.docker.example`). Depois de editar, basta
+  `./deploy.sh --no-git --no-backup` (recria o contêiner). Efeito: os usuários logados serão deslogados uma vez; as
+  linhas antigas de `sessions`/`cache` no sqlite ficam sem uso (podem ser limpas depois).
+- **Logs do contêiner:** `compose.yaml` rotaciona o `json-file` (`max-size: 10m`, `max-file: 5`, ou seja até ~50 MB).
+  Vale após recriar o contêiner.
+
+## Backup e restauração (sqlite e mídia)
+
+O que existe e onde: `backups/sqlite-AAAAMMDD-HHMMSS.sqlite` (cópia consistente do banco) e
+`backups/media-AAAAMMDD-HHMMSS.tar.gz` (uploads públicos: o `storage/app/public` do contêiner, ou seja fotos,
+vídeos e anexos). Os logs, sessões e cache não entram: são descartáveis.
 
 ```bash
-./deploy.sh --backup        # cria backups/sqlite-AAAAMMDD-HHMMSS.sqlite
+./deploy.sh --backup        # sqlite (+ mídia, se ADMINORARUN_BACKUP_MEDIA=1)
+./deploy.sh --backup-media  # só a mídia
 ```
 
-Pode ir no cron (por exemplo, diário). Restauração, com o contêiner parado:
+Sem variáveis, o comportamento é o de sempre: `--backup` e o backup antes do deploy geram só o sqlite.
+
+| Variável | Padrão | Efeito |
+|---|---|---|
+| `ADMINORARUN_BACKUP_KEEP` | `14` | quantos `sqlite-*` guardar |
+| `ADMINORARUN_BACKUP_MEDIA_KEEP` | `7` | quantos `media-*` guardar (são maiores; o tar é completo, não incremental) |
+| `ADMINORARUN_BACKUP_MEDIA` | `0` | `1` inclui a mídia em `--backup` e no backup antes do deploy |
+| `BACKUP_REMOTE` | vazio | destino externo opcional, abaixo |
+
+**Destino externo (opcional).** Os backups acima ficam no MESMO servidor: se o disco for perdido, vão junto. Defina
+no ambiente de quem roda o `deploy.sh` (cron ou shell; o script não lê o `.env.docker`):
+`BACKUP_REMOTE="rclone:<remoto>:<caminho>"` (usa `rclone copy`) ou `BACKUP_REMOTE="rsync:<usuário@host:/caminho>"`
+(usa `rsync -a`). A credencial fica na configuração do próprio `rclone`/chave SSH do servidor; nada é guardado no
+repositório. Só `sqlite-*.sqlite` e `media-*.tar.gz` são enviados, e nada é apagado no destino (aplique a retenção
+lá). Sem `BACKUP_REMOTE`, `--backup`/`--backup-media` apenas avisam que os backups ficam só no servidor. Uma falha no
+envio não derruba o deploy (só avisa); em `--backup`/`--backup-media` o comando sai com erro, para o cron alertar.
+
+### Agendamento sugerido (nada é ativado pelo repositório)
+
+Cron do host (`crontab -e` do usuário que acessa o Docker):
+
+```cron
+# backup diário (sqlite + mídia) às 03:15; BACKUP_REMOTE opcional
+15 3 * * * cd /opt/adminorarun && ADMINORARUN_BACKUP_MEDIA=1 ./deploy.sh --backup >> backups/cron.log 2>&1
+# uploads órfãos: aos domingos, só SIMULA (sem --delete); leia o resultado antes de apagar qualquer coisa
+30 4 * * 0 docker exec adminorarun-app-1 php artisan storage:prune-orphans >> /opt/adminorarun/backups/prune.log 2>&1
+```
+
+Só passe `--delete` ao `storage:prune-orphans` depois de revisar a simulação e de ter um backup da mídia recente.
+
+### Restaurar
+
+O `scripts/restore.sh` trabalha com caminhos de arquivo e **não apaga nada**: o banco/mídia atuais são renomeados
+para `*.pre-restore-<data>` (inclusive `-wal`/`-shm` antigos). Ele valida o backup (cabeçalho e `integrity_check` do
+sqlite; `tar -t` da mídia) antes de mexer. Com o contêiner parado, usando um contêiner auxiliar com os volumes:
 
 ```bash
 cd /opt/adminorarun
 docker compose --env-file .env.docker stop app
-docker run --rm -v adminorarun_sqlite:/db -v "$PWD/backups:/backups:ro" debian:bookworm-slim \
-  cp /backups/sqlite-AAAAMMDD-HHMMSS.sqlite /db/database.sqlite
+docker run --rm \
+  -v adminorarun_sqlite:/db -v adminorarun_storage:/storage \
+  -v "$PWD/backups:/backups:ro" -v "$PWD/scripts:/scripts:ro" debian:bookworm-slim \
+  bash /scripts/restore.sh \
+    --sqlite /backups/sqlite-AAAAMMDD-HHMMSS.sqlite --db /db/database.sqlite \
+    --media /backups/media-AAAAMMDD-HHMMSS.tar.gz --media-dir /storage/app/public \
+    --chown 33:33
 docker compose --env-file .env.docker start app
 ```
 
-(Se o arquivo restaurado ficar com dono diferente de `www-data` (uid 33), rode `chown 33:33 /db/database.sqlite` no
-mesmo contêiner auxiliar.)
+Use só `--sqlite ... --db ...` ou só `--media ... --media-dir ...` para restaurar apenas uma das partes. Conferido o
+resultado, apague os `*.pre-restore-*` (dentro dos volumes) para liberar espaço. Para trazer o backup do destino
+externo, copie o arquivo de volta para `backups/` com `rclone copy`/`rsync` antes.
+
+### Testar a restauração periodicamente
+
+`scripts/test-backup-restore.sh` faz o ciclo completo (backup pelo `deploy.sh`, restauração pelo `restore.sh`) em
+diretório temporário, com dados falsos e um `docker` falso: não toca no servidor real, no Docker nem em `.env`.
+Também roda na suíte (`php artisan test --filter=round-trip`). Isso prova os scripts, não os seus backups reais:
+uma vez por mês, restaure o `sqlite-*` mais recente num diretório temporário
+(`scripts/restore.sh --sqlite <arquivo> --db /tmp/teste/database.sqlite`) e confira se abre e passa no
+`integrity_check`; faça o mesmo com o `media-*` (`--media-dir /tmp/teste/public`) e compare algumas fotos.
 
 ## Problemas comuns
 

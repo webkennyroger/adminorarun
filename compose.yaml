@@ -5,6 +5,12 @@ services:
     build: .
     image: adminorarun-admin:latest
     restart: unless-stopped
+    logging:
+      # Rotação dos logs do contêiner (LOG_CHANNEL=stderr): sem isso o json-file cresce sem limite.
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "5"
     env_file: .env.docker
     ports:
       # Só em loopback: o acesso público é pelo Caddy compartilhado do ORAX (rede "proxy").
