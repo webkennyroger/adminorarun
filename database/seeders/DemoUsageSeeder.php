@@ -3,10 +3,8 @@
 namespace Database\Seeders;
 
 use App\Models\Challenge;
-use App\Models\ChatGroup;
 use App\Models\Club;
 use App\Models\Comment;
-use App\Models\GroupMessage;
 use App\Models\Message;
 use App\Models\PollOption;
 use App\Models\PollVote;
@@ -43,7 +41,6 @@ class DemoUsageSeeder extends Seeder
         $this->seedPoll($users);
         $this->seedComments($users);
         $this->seedMessages($users);
-        $this->seedGroupChat($users);
         $this->seedSegments($users);
         $this->seedReports($users);
         $this->seedInactiveUser($users);
@@ -345,40 +342,6 @@ class DemoUsageSeeder extends Seeder
         }
 
         $this->command->info("Comments seeded: {$count}");
-    }
-
-    private function seedGroupChat($users): void
-    {
-        $groups = [
-            ['name' => 'Corredores da Cidade - Grupo Oficial', 'description' => 'Chat do clube para combinar treinos.'],
-            ['name' => 'Suporte Desafio 30 Dias', 'description' => 'Tira-dúvidas dos participantes do desafio.'],
-        ];
-
-        foreach ($groups as $data) {
-            $group = ChatGroup::create([...$data, 'created_by' => $users->first()->id]);
-
-            $members = $users->random(min(5, $users->count()));
-            foreach ($members as $index => $member) {
-                $group->members()->attach($member->id, ['role' => $index === 0 ? 'admin' : 'member']);
-            }
-
-            $messages = [
-                'Bom dia, pessoal! Quem topa treinar hoje?',
-                'Eu topo! Que horário?',
-                'Pode ser 18h na entrada do parque.',
-                'Perfeito, nos vemos lá!',
-            ];
-
-            foreach ($messages as $i => $content) {
-                GroupMessage::create([
-                    'chat_group_id' => $group->id,
-                    'user_id' => $members[$i % $members->count()]->id,
-                    'content' => $content,
-                ]);
-            }
-        }
-
-        $this->command->info('Group chats seeded: '.count($groups));
     }
 
     private function seedReports($users): void
