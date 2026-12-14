@@ -3,6 +3,7 @@ import "./echo";
 import "./components/toast";
 import "./components/confirm";
 import "./components/growth-chart";
+import "./components/segment-map";
 // import Alpine from "alpinejs"; // Removed to avoid conflict with Livewire's Alpine
 import intersect from "@alpinejs/intersect";
 import ApexCharts from "apexcharts";

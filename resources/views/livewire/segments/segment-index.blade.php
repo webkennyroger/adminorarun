@@ -101,8 +101,23 @@
             </x-admin.form-section>
 
             <x-admin.form-section title="Trecho">
+                {{-- Mapa: clique para marcar o início (A) e o fim (B); arraste os marcadores para ajustar. --}}
+                <div wire:ignore x-data="segmentMap()" x-on:open-modal.window="(Array.isArray($event.detail) ? $event.detail[0] : $event.detail) === 'segment-form' && setTimeout(() => show(), 80)" class="space-y-2">
+                    <div class="flex flex-wrap items-center gap-2">
+                        <x-ui.button variant="secondary" size="sm" type="button" x-on:click="tool = 'start'" x-bind:class="tool === 'start' ? 'ring-2 ring-(--accent-gold)' : ''">Marcar início (A)</x-ui.button>
+                        <x-ui.button variant="secondary" size="sm" type="button" x-on:click="tool = 'end'" x-bind:class="tool === 'end' ? 'ring-2 ring-(--accent-gold)' : ''">Marcar fim (B)</x-ui.button>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <input type="text" x-model="query" x-on:keydown.enter.prevent="search()" placeholder="Buscar lugar para centralizar o mapa (ex: Parque Ibirapuera)" aria-label="Buscar lugar no mapa"
+                            class="h-9 min-w-0 flex-1 border border-(--border-color) bg-(--bg-panel) px-3 text-[13px] text-(--text-primary) outline-none focus:border-(--accent-blue)">
+                        <x-ui.button variant="secondary" size="sm" type="button" x-on:click="search()">Buscar</x-ui.button>
+                    </div>
+                    <div class="segmap-canvas" x-ref="canvas"></div>
+                    <p class="text-xs text-(--text-muted)"><span x-text="status || 'Clique no mapa para marcar o ponto selecionado; arraste os marcadores para ajustar.'"></span></p>
+                </div>
+
                 <x-ui.input label="Início (latitude, longitude) *" wire:model="start" type="text" placeholder="-23.5874, -46.6576"
-                    hint="No Google Maps, clique com o botão direito no ponto e clique nos números para copiar." :error="$errors->first('start')" />
+                    hint="Preenchido pelo mapa; também aceita coordenadas coladas (no Google Maps, botão direito no ponto e clique nos números)." :error="$errors->first('start')" />
                 <x-ui.input label="Fim (latitude, longitude) *" wire:model="end" type="text" placeholder="-23.5921, -46.6612" :error="$errors->first('end')" />
                 <x-ui.input label="Raio de detecção (metros) *" wire:model="radius_m" type="number" min="10" max="200"
                     hint="Quanto o atleta pode se afastar do início e do fim e ainda contar (10 a 200 m)." :error="$errors->first('radius_m')" />
