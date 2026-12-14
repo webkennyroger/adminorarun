@@ -1074,7 +1074,7 @@
 
 /* ---- Tooltip do Flux: tinta com texto de papel ---------------------------------------------------------- */
 [data-flux-tooltip-content],
-[role="tooltip"] {
+[role="tooltip"]:not(.apexcharts-tooltip) {
     background-color: var(--text-primary) !important;
     color: var(--bg-base) !important;
     border-radius: 0 !important;
@@ -1171,8 +1171,16 @@
     @apply !fill-zinc-700 dark:!fill-zinc-400;
 }
 
-.apexcharts-tooltip.apexcharts-theme-light {
-    @apply gap-1 !rounded-lg !border-zinc-200 p-3 !shadow-theme-sm dark:!border-zinc-800 dark:!bg-zinc-900;
+/* Tooltip do gráfico: painel com texto de tinta, nos dois temas (usa os tokens, não as cores do tema do Apex). */
+.apexcharts-tooltip,
+.apexcharts-tooltip.apexcharts-theme-light,
+.apexcharts-tooltip.apexcharts-theme-dark {
+    @apply gap-1 p-3;
+    background: var(--bg-panel) !important;
+    border: 1px solid var(--border-color) !important;
+    border-radius: 0 !important;
+    box-shadow: var(--shadow-tooltip) !important;
+    color: var(--text-primary) !important;
 }
 
 /* .apexcharts-tooltip-marker {
@@ -1188,10 +1196,12 @@
     @apply !p-0;
 }
 .apexcharts-tooltip-title {
-    @apply !mb-0 !border-b-0 !bg-transparent !p-0 !text-[10px] !leading-4 !text-zinc-800 dark:!text-white/90;
+    @apply !mb-0 !border-b-0 !bg-transparent !p-0 !text-[10px] !leading-4;
+    color: var(--text-primary) !important;
 }
 .apexcharts-tooltip-text {
-    @apply !text-theme-xs !text-zinc-700 dark:!text-white/90;
+    @apply !text-theme-xs;
+    color: var(--text-primary) !important;
 }
 .apexcharts-tooltip-text-y-value {
     @apply !font-medium;
