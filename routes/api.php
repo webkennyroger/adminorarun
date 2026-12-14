@@ -178,6 +178,10 @@ Route::middleware(['auth:sanctum', 'active', 'throttle:api'])->group(function ()
     Route::delete('/clubs/{id}', [ClubController::class, 'destroy']);
     Route::post('/clubs/{id}/join', [ClubController::class, 'join'])->middleware('throttle:api-write');
     Route::post('/clubs/{id}/leave', [ClubController::class, 'leave'])->middleware('throttle:api-write');
+    Route::delete('/clubs/{id}/join-request', [ClubController::class, 'cancelJoinRequest'])->middleware('throttle:api-write');
+    Route::get('/clubs/{id}/join-requests', [ClubController::class, 'joinRequests']);
+    Route::post('/clubs/{id}/join-requests/{requestId}/approve', [ClubController::class, 'approveJoinRequest'])->middleware('throttle:api-write');
+    Route::post('/clubs/{id}/join-requests/{requestId}/reject', [ClubController::class, 'rejectJoinRequest'])->middleware('throttle:api-write');
     Route::get('/clubs/{id}/members', [ClubController::class, 'members']);
 
     // Club group workouts API

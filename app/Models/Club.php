@@ -49,6 +49,11 @@ class Club extends Model
             ->withTimestamps();
     }
 
+    public function joinRequests(): HasMany
+    {
+        return $this->hasMany(ClubJoinRequest::class);
+    }
+
     public function events(): HasMany
     {
         return $this->hasMany(ClubEvent::class);
@@ -75,6 +80,14 @@ class Club extends Model
             || $user->isAdmin()
             || (string) $this->creator_id === (string) $user->id
             || $this->isMember($user->id);
+    }
+
+    /** Criador ou administrador do clube (e admin do sistema) decidem as solicitações de entrada. */
+    public function canModerate(User $user): bool
+    {
+        return $user->isAdmin()
+            || (string) $this->creator_id === (string) $user->id
+            || in_array($this->getMemberRole($user->id), ['creator', 'admin'], true);
     }
 
     public function isMember($userId): bool

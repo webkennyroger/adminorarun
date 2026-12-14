@@ -4,8 +4,11 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Models\Club;
+use App\Models\ClubJoinRequest;
+use App\Support\ContentAccess;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 
 class ClubController extends Controller
 {
@@ -41,10 +44,12 @@ class ClubController extends Controller
 
         $clubs = $query->paginate($request->get('per_page', 15));
 
-        // Add is_following for each club
+        // Add is_following for each club (e as solicitações pendentes do usuário, em uma consulta só)
         $userId = Auth::id();
-        $clubs->getCollection()->transform(function ($club) use ($userId) {
+        $pendingClubIds = $this->pendingClubIds($userId, $clubs->getCollection()->pluck('id'));
+        $clubs->getCollection()->transform(function ($club) use ($userId, $pendingClubIds) {
             $club->is_following = $club->isMember($userId);
+            $club->join_request_status = in_array($club->id, $pendingClubIds) ? ClubJoinRequest::STATUS_PENDING : null;
 
             return $club;
         });
@@ -61,6 +66,7 @@ class ClubController extends Controller
 
         $clubs->transform(function ($club) use ($userId) {
             $club->is_following = true;
+            $club->join_request_status = null;
             $club->role = $club->getMemberRole($userId);
 
             return $club;
@@ -76,6 +82,10 @@ class ClubController extends Controller
             return response()->json(['message' => 'Unauthorized'], 403);
         }
         $club->is_following = $club->isMember(Auth::id());
+        $club->join_request_status = $this->pendingClubIds(Auth::id(), [$club->id]) ? ClubJoinRequest::STATUS_PENDING : null;
+        $club->pending_requests_count = $club->canModerate(Auth::user())
+            ? $club->joinRequests()->pending()->whereNotIn('user_id', ContentAccess::hiddenUserIds())->count()
+            : 0;
 
         return response()->json($club);
     }
@@ -166,10 +176,127 @@ class ClubController extends Controller
             return response()->json(['message' => 'Already a member'], 400);
         }
 
-        $club->members()->attach($user->id, ['role' => 'member']);
-        $club->increment('members_count');
+        // Clube público (e admin do sistema) entra direto; privado depende da aprovação do criador/admin.
+        if ($club->is_public || $user->isAdmin()) {
+            $club->joinRequests()->where('user_id', $user->id)->pending()->delete();
+            $this->addMember($club, $user->id);
 
-        return response()->json(['message' => 'Joined successfully', 'is_following' => true]);
+            return response()->json(['message' => 'Joined successfully', 'is_following' => true, 'status' => 'joined']);
+        }
+
+        $existing = $club->joinRequests()->where('user_id', $user->id)->first();
+
+        if ($existing?->status === ClubJoinRequest::STATUS_REJECTED
+            && $existing->decided_at?->gt(now()->subDays(ClubJoinRequest::RETRY_AFTER_DAYS))) {
+            return response()->json(['message' => 'Aguarde alguns dias para solicitar de novo.'], 422);
+        }
+
+        if ($existing?->status !== ClubJoinRequest::STATUS_PENDING) {
+            ClubJoinRequest::updateOrCreate(
+                ['club_id' => $club->id, 'user_id' => $user->id],
+                ['status' => ClubJoinRequest::STATUS_PENDING, 'decided_by' => null, 'decided_at' => null],
+            );
+        }
+
+        return response()->json(['message' => 'Solicitação enviada', 'is_following' => false, 'status' => 'pending']);
+    }
+
+    public function cancelJoinRequest($id)
+    {
+        $club = Club::findOrFail($id);
+
+        $deleted = $club->joinRequests()->where('user_id', Auth::id())->pending()->delete();
+        if (! $deleted) {
+            return response()->json(['message' => 'Solicitação não encontrada'], 404);
+        }
+
+        return response()->json(['message' => 'Solicitação cancelada', 'status' => null]);
+    }
+
+    public function joinRequests($id)
+    {
+        $club = Club::findOrFail($id);
+        if (! $club->canModerate(Auth::user())) {
+            return response()->json(['message' => 'Unauthorized'], 403);
+        }
+
+        $requests = $club->joinRequests()->pending()
+            ->whereNotIn('user_id', ContentAccess::hiddenUserIds())
+            ->with('user.profile')
+            ->orderBy('created_at')->orderBy('id')
+            ->limit(100)
+            ->get()
+            ->map(fn ($joinRequest) => [
+                'id' => $joinRequest->id,
+                'user_id' => $joinRequest->user_id,
+                'name' => $joinRequest->user->name,
+                'image_url' => $joinRequest->user->image_url,
+                'created_at' => $joinRequest->created_at,
+            ]);
+
+        return response()->json(['data' => $requests]);
+    }
+
+    public function approveJoinRequest($id, $requestId)
+    {
+        return $this->decideJoinRequest($id, $requestId, ClubJoinRequest::STATUS_APPROVED);
+    }
+
+    public function rejectJoinRequest($id, $requestId)
+    {
+        return $this->decideJoinRequest($id, $requestId, ClubJoinRequest::STATUS_REJECTED);
+    }
+
+    private function decideJoinRequest($id, $requestId, string $status)
+    {
+        $club = Club::findOrFail($id);
+        $user = Auth::user();
+        if (! $club->canModerate($user)) {
+            return response()->json(['message' => 'Unauthorized'], 403);
+        }
+
+        $joinRequest = $club->joinRequests()->findOrFail($requestId);
+
+        $decided = DB::transaction(function () use ($club, $joinRequest, $status, $user) {
+            // Só a primeira decisão vale: o UPDATE condicional protege contra dois cliques simultâneos.
+            $updated = ClubJoinRequest::whereKey($joinRequest->id)->pending()->update([
+                'status' => $status,
+                'decided_by' => $user->id,
+                'decided_at' => now(),
+            ]);
+
+            if ($updated && $status === ClubJoinRequest::STATUS_APPROVED) {
+                $this->addMember($club, $joinRequest->user_id);
+            }
+
+            return (bool) $updated;
+        });
+
+        if (! $decided) {
+            return response()->json(['message' => 'Solicitação já decidida'], 422);
+        }
+
+        return response()->json([
+            'message' => $status === ClubJoinRequest::STATUS_APPROVED ? 'Solicitação aprovada' : 'Solicitação recusada',
+            'status' => $status,
+        ]);
+    }
+
+    /** Anexa como membro sem duplicar e só então soma o contador. */
+    private function addMember(Club $club, $userId): void
+    {
+        $result = $club->members()->syncWithoutDetaching([$userId => ['role' => 'member']]);
+        if ($result['attached']) {
+            $club->increment('members_count');
+        }
+    }
+
+    /** IDs (dos clubes informados) em que o usuário tem solicitação pendente: uma consulta só. */
+    private function pendingClubIds($userId, $clubIds): array
+    {
+        return ClubJoinRequest::where('user_id', $userId)->pending()
+            ->whereIn('club_id', $clubIds)
+            ->pluck('club_id')->all();
     }
 
     public function leave(Request $request, $id)
