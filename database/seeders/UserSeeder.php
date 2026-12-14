@@ -10,6 +10,10 @@ class UserSeeder extends Seeder
 {
     public function run(): void
     {
+        if (app()->isProduction()) {
+            throw new \RuntimeException('UserSeeder não pode rodar em produção: cria o administrador e usuários de exemplo com senhas fracas.');
+        }
+
         $this->command->info('Creating Users...');
 
         // 1. Admin User (Kenny Roger)

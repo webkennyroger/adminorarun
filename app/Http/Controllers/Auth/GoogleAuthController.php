@@ -16,6 +16,11 @@ class GoogleAuthController extends Controller
         try {
             $googleUser = Socialite::driver('google')->user();
 
+            // Só confia no e-mail devolvido pelo Google se ele estiver verificado.
+            if (! filter_var($googleUser->user['email_verified'] ?? false, FILTER_VALIDATE_BOOLEAN)) {
+                return redirect('/login')->withErrors(['email' => 'Não foi possível entrar com o Google. Tente novamente.']);
+            }
+
             $user = User::where('email', $googleUser->getEmail())->first();
 
             if (! $user) {
@@ -28,6 +33,10 @@ class GoogleAuthController extends Controller
                     'email_verified_at' => now(), // Auto-verify Google users
                 ]);
             } else {
+                if ($user->isSuspended()) {
+                    return redirect('/login')->withErrors(['email' => 'Conta suspensa. Entre em contato com o suporte.']);
+                }
+
                 $user->update([
                     'google_id' => $googleUser->getId(),
                     'avatar' => $googleUser->getAvatar(),

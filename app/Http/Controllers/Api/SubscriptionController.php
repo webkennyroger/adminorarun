@@ -109,7 +109,9 @@ class SubscriptionController extends Controller
             ]);
 
         } catch (\Exception $e) {
-            return response()->json(['message' => $e->getMessage()], 500);
+            report($e);
+
+            return response()->json(['message' => 'Não foi possível iniciar a assinatura agora. Tente novamente em instantes.'], 500);
         }
     }
 }

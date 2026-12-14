@@ -79,3 +79,25 @@ test('the production env example is safe and complete', function () {
         expect($values[$secret])->toBe('');
     }
 });
+
+test('the sqlite connection uses WAL, a busy timeout and synchronous NORMAL by default', function () {
+    $sqlite = require config_path('database.php');
+    $sqlite = $sqlite['connections']['sqlite'];
+
+    expect($sqlite['journal_mode'])->toBe('WAL')
+        ->and((int) $sqlite['busy_timeout'])->toBe(5000)
+        ->and($sqlite['synchronous'])->toBe('NORMAL');
+});
+
+test('the sqlite backup, media backup and restore scripts round-trip fake data', function () {
+    $probe = new Symfony\Component\Process\Process(['bash', '-c', 'command -v php && command -v tar']);
+    $probe->run();
+    if (! $probe->isSuccessful()) {
+        $this->markTestSkipped('bash com php e tar não disponível.');
+    }
+
+    $process = new Symfony\Component\Process\Process(['bash', base_path('scripts/test-backup-restore.sh')]);
+    $process->setTimeout(120)->run();
+
+    expect($process->getExitCode())->toBe(0, $process->getOutput().$process->getErrorOutput());
+});

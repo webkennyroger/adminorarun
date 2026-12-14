@@ -4,6 +4,7 @@ namespace App\Models;
 
 // use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Database\Factories\UserFactory;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
@@ -27,6 +28,7 @@ class User extends Authenticatable
         'email',
         'password',
         'google_id',
+        'apple_id',
         'avatar',
     ];
 
@@ -131,9 +133,50 @@ class User extends Authenticatable
         return ($this->profile?->role === 'admin') || $this->isSuperAdmin();
     }
 
+    /**
+     * Valores de profile.status que impedem o acesso (banimento pelo painel, suspensão e conta desativada).
+     */
+    public const BLOCKED_STATUSES = ['banned', 'suspended', 'inactive'];
+
+    /**
+     * O super-admin é identificado pelo e-mail configurado (config app.super_admin_email), mas só vale com o
+     * e-mail verificado: num banco novo, quem cadastrar esse e-mail sem prová-lo não ganha poderes.
+     */
     public function isSuperAdmin(): bool
     {
-        return strtolower(trim($this->email)) === 'webkennyroger@gmail.com';
+        return $this->email_verified_at !== null && static::isSuperAdminEmail($this->email);
+    }
+
+    public static function isSuperAdminEmail(?string $email): bool
+    {
+        $superAdmin = strtolower(trim((string) config('app.super_admin_email')));
+
+        return $superAdmin !== '' && strtolower(trim((string) $email)) === $superAdmin;
+    }
+
+    public function isSuspended(): bool
+    {
+        return in_array($this->profile?->status, self::BLOCKED_STATUSES, true);
+    }
+
+    /**
+     * Só contas ativas: sem perfil ou com status fora de BLOCKED_STATUSES (banidas, suspensas e inativas somem
+     * das listagens para os outros usuários).
+     */
+    public function scopeVisible(Builder $query): Builder
+    {
+        return $query->whereDoesntHave('profile', fn ($profile) => $profile->whereIn('status', self::BLOCKED_STATUSES));
+    }
+
+    /**
+     * Bane a conta: grava profile.status = banned e revoga todos os tokens de API (Sanctum), derrubando as
+     * sessões do app imediatamente.
+     */
+    public function suspend(): void
+    {
+        $this->profile()->updateOrCreate([], ['status' => 'banned']);
+        $this->unsetRelation('profile');
+        $this->tokens()->delete();
     }
 
     public function isManager(): bool

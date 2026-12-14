@@ -6,6 +6,7 @@ use App\Events\LikeToggled;
 use App\Http\Controllers\Controller;
 use App\Models\Activity;
 use App\Models\Comment;
+use App\Support\ContentAccess;
 use App\Traits\ResolvesActivityItems;
 use Illuminate\Http\Request;
 
@@ -20,6 +21,10 @@ class LikeController extends Controller
     {
         $item = $this->resolveItem($id);
         $user = $request->user();
+
+        if (! ContentAccess::canInteract($user, $item)) {
+            return response()->json(['success' => false, 'message' => 'Unauthorized'], 403);
+        }
 
         $existingLike = $item->likes()->where('user_id', $user->id)->first();
 
@@ -40,7 +45,7 @@ class LikeController extends Controller
             $prefixedId = $prefix.$item->id;
         }
 
-        event(new LikeToggled($prefixedId, $isLiked, $likesCount, $user->id));
+        event(new LikeToggled($prefixedId, $isLiked, $likesCount, $user->id, $item->user_id));
 
         return response()->json([
             'success' => true,
@@ -56,6 +61,10 @@ class LikeController extends Controller
     {
         $comment = Comment::findOrFail($id);
         $user = $request->user();
+
+        if (! ContentAccess::canInteractWithComment($user, $comment)) {
+            return response()->json(['success' => false, 'message' => 'Unauthorized'], 403);
+        }
 
         $existingLike = $comment->likes()->where('user_id', $user->id)->first();
 

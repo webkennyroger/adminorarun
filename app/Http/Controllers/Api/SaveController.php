@@ -6,6 +6,7 @@ use App\Events\SaveToggled;
 use App\Http\Controllers\Controller;
 use App\Models\Activity;
 use App\Models\SavedItem;
+use App\Support\ContentAccess;
 use App\Traits\ResolvesActivityItems;
 use Illuminate\Http\Request;
 
@@ -20,6 +21,10 @@ class SaveController extends Controller
     {
         $item = $this->resolveItem($id);
         $user = $request->user();
+
+        if (! ContentAccess::canInteract($user, $item)) {
+            return response()->json(['success' => false, 'message' => 'Unauthorized'], 403);
+        }
 
         $existingSave = SavedItem::where('user_id', $user->id)
             ->where('saved_item_id', $item->id)

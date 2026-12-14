@@ -24,12 +24,7 @@ database/*.sqlite
 database/sqlite
 bootstrap/cache/*.php
 tests
-testsprite_tests
-postgres
 docs
-out.txt
-composer.phar
-cloudbuild.yaml
 compose.yaml
 Dockerfile
 .dockerignore

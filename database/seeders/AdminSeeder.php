@@ -32,6 +32,12 @@ class AdminSeeder extends Seeder
             ['name' => 'Administrador', 'password' => $password, 'email_verified_at' => now()]
         );
 
+        // Conta pré-existente sem e-mail verificado pode ter sido cadastrada por terceiros (cadastro aberto):
+        // assume a senha e a verificação definidas aqui, para o e-mail do administrador ser de quem o configurou.
+        if (! $admin->email_verified_at) {
+            $admin->forceFill(['password' => $password, 'email_verified_at' => now()])->save();
+        }
+
         Profile::updateOrCreate(['user_id' => $admin->id], ['role' => 'admin', 'plan' => 'free']);
 
         $this->command?->info("Administrador criado: {$email}");

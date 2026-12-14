@@ -39,8 +39,9 @@ class NotificationController extends Controller
         $readAt = $this->readMarker($user);
 
         // Quem bloqueou ou foi bloqueado não gera aviso.
-        $blockedIds = $user->blockedUsers()->pluck('users.id')
-            ->merge(DB::table('blocked_users')->where('blocked_user_id', $user->id)->pluck('user_id'))
+        $blockedIds = DB::table('blocked_users')->where('user_id', $user->id)->select('blocked_user_id as id')
+            ->union(DB::table('blocked_users')->where('blocked_user_id', $user->id)->select('user_id as id'))
+            ->pluck('id')
             ->all();
 
         $items = $this->likes($user, $blockedIds)
@@ -148,6 +149,7 @@ class NotificationController extends Controller
     private function followers(User $user, array $blockedIds)
     {
         return $user->followers()
+            ->visible()
             ->with('profile')
             ->whereNotIn('users.id', $blockedIds)
             ->orderByPivot('created_at', 'desc')

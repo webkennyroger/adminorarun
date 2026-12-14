@@ -194,7 +194,7 @@ test('admin and manager accounts cannot delete themselves from the app', functio
 })->with(['admin', 'manager']);
 
 test('the super admin e-mail cannot delete itself either', function () {
-    $this->user->forceFill(['email' => 'webkennyroger@gmail.com'])->save();
+    $this->user->forceFill(['email' => 'orarunbr@gmail.com'])->save();
 
     $this->actingAs($this->user, 'sanctum')
         ->deleteJson('/api/user', ['password' => 'password'])

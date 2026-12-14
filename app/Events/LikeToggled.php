@@ -4,6 +4,7 @@ namespace App\Events;
 
 use Illuminate\Broadcasting\Channel;
 use Illuminate\Broadcasting\InteractsWithSockets;
+use Illuminate\Broadcasting\PrivateChannel;
 use Illuminate\Contracts\Broadcasting\ShouldBroadcast;
 use Illuminate\Foundation\Events\Dispatchable;
 use Illuminate\Queue\SerializesModels;
@@ -20,15 +21,18 @@ class LikeToggled implements ShouldBroadcast
 
     public $user_id;
 
+    protected $ownerId;
+
     /**
      * Create a new event instance.
      */
-    public function __construct($id, $isLiked, $likesCount, $userId)
+    public function __construct($id, $isLiked, $likesCount, $userId, $ownerId)
     {
         $this->id = $id;
         $this->is_liked = $isLiked;
         $this->likes_count = $likesCount;
         $this->user_id = (string) $userId;
+        $this->ownerId = $ownerId;
     }
 
     /**
@@ -39,7 +43,8 @@ class LikeToggled implements ShouldBroadcast
     public function broadcastOn(): array
     {
         return [
-            new Channel('timeline'),
+            // Canal privado do dono do item: nada de dados de usuário em canal público.
+            new PrivateChannel('App.Models.User.'.$this->ownerId),
         ];
     }
 

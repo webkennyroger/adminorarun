@@ -29,7 +29,11 @@ class CreateNewUser implements CreatesNewUsers
                 Rule::unique(User::class),
             ],
             'password' => $this->passwordRules(),
-        ])->validate();
+        ])->after(function ($validator) use ($input) {
+            if (User::isSuperAdminEmail($input['email'] ?? null)) {
+                $validator->errors()->add('email', 'Este e-mail não pode ser usado no cadastro.');
+            }
+        })->validate();
 
         $user = User::create([
             'name' => $input['name'],
@@ -38,7 +42,7 @@ class CreateNewUser implements CreatesNewUsers
         ]);
 
         // Notify Admin
-        $admin = User::where('email', 'webkennyroger@gmail.com')->first();
+        $admin = User::where('email', config('app.super_admin_email'))->first();
         if ($admin) {
             $admin->notify(new UserRegistered($user));
         }

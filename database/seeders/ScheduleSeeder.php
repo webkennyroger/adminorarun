@@ -15,7 +15,7 @@ class ScheduleSeeder extends Seeder
     {
         $this->command->info('Creating 10 Schedule Events...');
 
-        $users = User::where('email', '!=', 'webkennyroger@gmail.com')->inRandomOrder()->take(10)->get();
+        $users = User::where('email', '!=', config('app.super_admin_email'))->inRandomOrder()->take(10)->get();
 
         if ($users->isEmpty()) {
             $users = User::factory(1)->create();

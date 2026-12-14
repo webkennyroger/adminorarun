@@ -4,6 +4,7 @@ namespace App\Events;
 
 use Illuminate\Broadcasting\Channel;
 use Illuminate\Broadcasting\InteractsWithSockets;
+use Illuminate\Broadcasting\PrivateChannel;
 use Illuminate\Contracts\Broadcasting\ShouldBroadcast;
 use Illuminate\Foundation\Events\Dispatchable;
 use Illuminate\Queue\SerializesModels;
@@ -36,7 +37,8 @@ class SaveToggled implements ShouldBroadcast
     public function broadcastOn(): array
     {
         return [
-            new Channel('timeline'),
+            // Só o próprio usuário (outros dispositivos dele) recebe o aviso de item salvo.
+            new PrivateChannel('App.Models.User.'.$this->user_id),
         ];
     }
 
