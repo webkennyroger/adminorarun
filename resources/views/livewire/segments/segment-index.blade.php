@@ -1,5 +1,9 @@
 <div>
-    <x-admin.page-header title="Segmentos" :breadcrumbs="[['label' => 'Painel', 'href' => route('dashboard')], ['label' => 'Segmentos']]" />
+    <x-admin.page-header title="Segmentos" :breadcrumbs="[['label' => 'Painel', 'href' => route('dashboard')], ['label' => 'Segmentos']]">
+        <x-slot:actions>
+            <x-ui.button wire:click="create" icon="plus">Novo segmento</x-ui.button>
+        </x-slot:actions>
+    </x-admin.page-header>
 
     <div class="space-y-4">
         <x-admin.stat-tiles title="Status" :tiles="[
@@ -59,6 +63,7 @@
                     <td class="admin-col-actions">
                         <div class="flex justify-end gap-1.5">
                             <x-admin.row-button icon="chart-bar" tip="Ver leaderboard" wire:click="viewLeaderboard({{ $segment->id }})" />
+                            <x-admin.row-button icon="pencil-square" tip="Editar segmento" wire:click="edit({{ $segment->id }})" />
                             <x-admin.row-button icon="trash" tip="Excluir segmento" tone="red"
                                 @click="confirmAction('Excluir este segmento? Todas as tentativas registradas para ele também serão removidas. Esta ação não pode ser desfeita.', async () => { await $wire.confirmDelete({{ $segment->id }}); $wire.delete(); })" />
                         </div>
@@ -81,6 +86,32 @@
             </x-slot:footer>
         </x-ui.data-table>
     </div>
+
+    {{-- Criar / editar --}}
+    <x-ui.modal name="segment-form" maxWidth="xl" icon="map" :title="$editingId ? 'Editar segmento' : 'Novo segmento'"
+        :subtitle="$editingId ? $name : 'Um trecho fixo de rua ou pista que gera um ranking entre os atletas.'" form="segment-form" submit="Salvar" target="save">
+        <form wire:submit="save" id="segment-form" class="space-y-8" novalidate>
+            <x-admin.form-section title="Dados do segmento">
+                <x-ui.input label="Nome *" wire:model="name" type="text" placeholder="ex: Volta do Ibirapuera" :error="$errors->first('name')" />
+                <x-ui.select label="Esporte *" wire:model="sport_type" :placeholder="null" :error="$errors->first('sport_type')">
+                    @foreach (array_unique([...\App\Livewire\Segments\SegmentIndex::SPORTS, $sport_type]) as $sport)
+                        <option value="{{ $sport }}">{{ $sport }}</option>
+                    @endforeach
+                </x-ui.select>
+            </x-admin.form-section>
+
+            <x-admin.form-section title="Trecho">
+                <x-ui.input label="Início (latitude, longitude) *" wire:model="start" type="text" placeholder="-23.5874, -46.6576"
+                    hint="No Google Maps, clique com o botão direito no ponto e clique nos números para copiar." :error="$errors->first('start')" />
+                <x-ui.input label="Fim (latitude, longitude) *" wire:model="end" type="text" placeholder="-23.5921, -46.6612" :error="$errors->first('end')" />
+                <x-ui.input label="Raio de detecção (metros) *" wire:model="radius_m" type="number" min="10" max="200"
+                    hint="Quanto o atleta pode se afastar do início e do fim e ainda contar (10 a 200 m)." :error="$errors->first('radius_m')" />
+                @if ($editingId)
+                    <p class="text-xs text-(--text-muted)">Mudar o trecho não recalcula as tentativas já registradas.</p>
+                @endif
+            </x-admin.form-section>
+        </form>
+    </x-ui.modal>
 
     {{-- Leaderboard --}}
     <x-ui.modal name="segment-leaderboard" maxWidth="2xl" icon="chart-bar" title="Leaderboard"
