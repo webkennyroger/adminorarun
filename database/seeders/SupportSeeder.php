@@ -15,7 +15,7 @@ class SupportSeeder extends Seeder
     {
         $this->command->info('Creating 10 Support Tickets...');
 
-        $users = User::where('email', '!=', 'webkennyroger@gmail.com')->inRandomOrder()->take(10)->get();
+        $users = User::where('email', '!=', config('app.super_admin_email'))->inRandomOrder()->take(10)->get();
 
         if ($users->isEmpty()) {
             $users = User::factory(1)->create();
@@ -46,7 +46,7 @@ class SupportSeeder extends Seeder
         }
 
         // Add a reply thread to a couple of tickets so the ticket-detail view has real conversation history.
-        $adminReplier = User::where('email', '!=', 'webkennyroger@gmail.com')->first();
+        $adminReplier = User::where('email', '!=', config('app.super_admin_email'))->first();
 
         foreach (array_slice($createdTickets, 0, 3) as $ticket) {
             $ticket->replies()->create([

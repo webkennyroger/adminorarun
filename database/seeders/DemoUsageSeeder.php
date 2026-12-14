@@ -30,7 +30,7 @@ class DemoUsageSeeder extends Seeder
             throw new \RuntimeException('DemoUsageSeeder não pode rodar em produção: cria dados fictícios de demonstração (posts, denúncias, conversas).');
         }
 
-        $users = User::where('email', '!=', 'webkennyroger@gmail.com')->inRandomOrder()->get();
+        $users = User::where('email', '!=', config('app.super_admin_email'))->inRandomOrder()->get();
 
         if ($users->count() < 5) {
             $this->command->warn('Not enough users to seed demo usage data — skipping.');

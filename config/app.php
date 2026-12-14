@@ -38,7 +38,7 @@ return [
     |
     */
 
-    'super_admin_email' => env('SUPER_ADMIN_EMAIL', 'webkennyroger@gmail.com'),
+    'super_admin_email' => env('SUPER_ADMIN_EMAIL', 'orarunbr@gmail.com'),
 
     /*
     |--------------------------------------------------------------------------

@@ -94,6 +94,16 @@ test('the super admin only counts with a verified e-mail', function () {
     expect(User::factory()->create(['email' => 'outro@example.com'])->isSuperAdmin())->toBeFalse();
 });
 
+test('the default super admin is the verified orarunbr e-mail and the old one is a regular account', function () {
+    expect(config('app.super_admin_email'))->toBe('orarunbr@gmail.com');
+
+    $owner = User::factory()->create(['email' => 'orarunbr@gmail.com']);
+    $old = User::factory()->create(['email' => 'webkennyroger@gmail.com']);
+
+    expect($owner->isSuperAdmin())->toBeTrue()->and($owner->isAdmin())->toBeTrue()
+        ->and($old->isSuperAdmin())->toBeFalse()->and($old->isAdmin())->toBeFalse();
+});
+
 test('public registration refuses the super admin e-mail', function () {
     config(['app.super_admin_email' => 'dono@example.com']);
 

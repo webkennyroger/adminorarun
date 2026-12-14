@@ -19,7 +19,7 @@ class ChallengeSeeder extends Seeder
 
         $this->command->info('Creating 10 Challenges...');
 
-        $admin = User::where('email', 'webkennyroger@gmail.com')->first();
+        $admin = User::where('email', config('app.super_admin_email'))->first();
         $categories = Category::all();
 
         // 1. Fixed Data (6 items)

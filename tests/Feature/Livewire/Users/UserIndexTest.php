@@ -328,7 +328,7 @@ class UserIndexTest extends TestCase
 
     private function superAdmin(): User
     {
-        $super = User::factory()->create(['email' => 'webkennyroger@gmail.com']);
+        $super = User::factory()->create(['email' => 'orarunbr@gmail.com']);
         $super->profile()->update(['role' => 'admin']);
 
         return $super;
@@ -382,7 +382,7 @@ class UserIndexTest extends TestCase
             ->set('selected', [(string) $super->id])
             ->call('deleteSelected');
 
-        $this->assertDatabaseHas('users', ['id' => $super->id, 'email' => 'webkennyroger@gmail.com']);
+        $this->assertDatabaseHas('users', ['id' => $super->id, 'email' => 'orarunbr@gmail.com']);
         $this->assertDatabaseHas('profiles', ['user_id' => $super->id, 'status' => 'active']);
     }
 

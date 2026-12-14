@@ -42,7 +42,7 @@ class CreateNewUser implements CreatesNewUsers
         ]);
 
         // Notify Admin
-        $admin = User::where('email', 'webkennyroger@gmail.com')->first();
+        $admin = User::where('email', config('app.super_admin_email'))->first();
         if ($admin) {
             $admin->notify(new UserRegistered($user));
         }

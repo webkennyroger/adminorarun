@@ -10,7 +10,7 @@ class FollowersSeeder extends Seeder
     public function run()
     {
         // 1. Get the Main Admin User
-        $admin = User::where('email', 'webkennyroger@gmail.com')->first();
+        $admin = User::where('email', config('app.super_admin_email'))->first();
 
         if (! $admin) {
             $admin = User::first(); // Fallback if explicit admin not found
