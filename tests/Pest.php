@@ -18,6 +18,10 @@ pest()->extend(TestCase::class)
     ->use(RefreshDatabase::class)
     ->in('Feature');
 
+// ActivityImportController chama set_time_limit(300) e o limite vale para o resto do processo; os testes do
+// showcase (geração de imagens) passam disso. Cada teste volta a rodar sem limite de tempo.
+pest()->beforeEach(fn () => @set_time_limit(0))->in('Feature');
+
 /*
 |--------------------------------------------------------------------------
 | Expectations
