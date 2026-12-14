@@ -52,7 +52,7 @@
                             <span class="font-semibold text-(--text-primary)">{{ $segment->name }}</span>
                         </div>
                     </td>
-                    <td><x-ui.badge variant="info">{{ ucfirst($segment->sport_type) }}</x-ui.badge></td>
+                    <td><x-sport-badge :name="$segment->sport_type" /></td>
                     <td class="text-(--text-secondary)">{{ $segment->creator?->name ?? 'N/A' }}</td>
                     <td class="num text-(--text-secondary)">{{ number_format((int) $segment->radius_m, 0, ',', '.') }} m raio</td>
                     <td class="num text-right">{{ number_format($segment->efforts_count, 0, ',', '.') }}</td>

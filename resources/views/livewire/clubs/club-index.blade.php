@@ -61,7 +61,7 @@
                         </div>
                     </td>
                     <td class="text-(--text-secondary)">{{ $club->city }}/{{ $club->state }}</td>
-                    <td><x-ui.badge variant="info">{{ $club->category }}</x-ui.badge></td>
+                    <td><x-sport-badge :name="$club->category" /></td>
                     <td>
                         @if ($club->is_public)
                             <x-ui.badge variant="success" dot>Público</x-ui.badge>
