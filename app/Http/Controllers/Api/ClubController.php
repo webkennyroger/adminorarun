@@ -14,7 +14,10 @@ class ClubController extends Controller
 {
     public function index(Request $request)
     {
-        $query = Club::query()->visibleTo($request->user());
+        // Clubes privados aparecem para todos (para dar para pedir entrada), mas só com dados mínimos
+        // para quem não é membro: por isso cidade, estado e descrição só casam em clubes de acesso completo.
+        $user = $request->user();
+        $query = Club::query();
 
         // Filter by category
         if ($request->has('category') && $request->category !== 'all') {
@@ -23,17 +26,21 @@ class ClubController extends Controller
 
         // Filter by location
         if ($request->has('city')) {
-            $query->where('city', 'like', '%'.$request->city.'%');
+            $query->where('city', 'like', '%'.$request->city.'%')->visibleTo($user);
         }
         if ($request->has('state')) {
-            $query->where('state', $request->state);
+            $query->where('state', $request->state)->visibleTo($user);
         }
 
-        // Search by name
-        if ($request->has('search')) {
-            $query->where(function ($q) use ($request) {
-                $q->where('name', 'like', '%'.$request->search.'%')
-                    ->orWhere('description', 'like', '%'.$request->search.'%');
+        // Search by name (and description); a private club of a non-member only matches by name or category
+        $search = $request->query('search', $request->query('q'));
+        if (is_string($search) && $search !== '') {
+            $like = '%'.$search.'%';
+            $query->where(function ($q) use ($like, $user) {
+                $q->where(fn ($full) => $full->visibleTo($user)
+                    ->where(fn ($s) => $s->where('name', 'like', $like)->orWhere('description', 'like', $like)))
+                    ->orWhere(fn ($private) => $private->where('is_public', false)
+                        ->where(fn ($s) => $s->where('name', 'like', $like)->orWhere('category', 'like', $like)));
             });
         }
 
@@ -46,10 +53,21 @@ class ClubController extends Controller
 
         // Add is_following for each club (e as solicitações pendentes do usuário, em uma consulta só)
         $userId = Auth::id();
-        $pendingClubIds = $this->pendingClubIds($userId, $clubs->getCollection()->pluck('id'));
-        $clubs->getCollection()->transform(function ($club) use ($userId, $pendingClubIds) {
-            $club->is_following = $club->isMember($userId);
-            $club->join_request_status = in_array($club->id, $pendingClubIds) ? ClubJoinRequest::STATUS_PENDING : null;
+        $clubIds = $clubs->getCollection()->pluck('id');
+        $pendingClubIds = $this->pendingClubIds($userId, $clubIds);
+        $memberClubIds = DB::table('club_user')->where('user_id', $userId)->whereIn('club_id', $clubIds)->pluck('club_id')->all();
+        $isAdmin = $user->isAdmin();
+        $clubs->getCollection()->transform(function ($club) use ($user, $isAdmin, $memberClubIds, $pendingClubIds) {
+            $isMember = in_array($club->id, $memberClubIds);
+            $status = in_array($club->id, $pendingClubIds) ? ClubJoinRequest::STATUS_PENDING : null;
+
+            if (! $isMember && ! $club->is_public && ! $isAdmin && (string) $club->creator_id !== (string) $user->id) {
+                return $this->restrictedPayload($club, $status);
+            }
+
+            $club->is_following = $isMember;
+            $club->is_member = $isMember;
+            $club->join_request_status = $status;
 
             return $club;
         });
@@ -78,11 +96,13 @@ class ClubController extends Controller
     public function show($id)
     {
         $club = Club::findOrFail($id);
+        $status = $this->pendingClubIds(Auth::id(), [$club->id]) ? ClubJoinRequest::STATUS_PENDING : null;
         if (! $club->isVisibleTo(Auth::user())) {
-            return response()->json(['message' => 'Unauthorized'], 403);
+            return response()->json($this->restrictedPayload($club, $status) + ['pending_requests_count' => 0]);
         }
         $club->is_following = $club->isMember(Auth::id());
-        $club->join_request_status = $this->pendingClubIds(Auth::id(), [$club->id]) ? ClubJoinRequest::STATUS_PENDING : null;
+        $club->is_member = $club->is_following;
+        $club->join_request_status = $status;
         $club->pending_requests_count = $club->canModerate(Auth::user())
             ? $club->joinRequests()->pending()->whereNotIn('user_id', ContentAccess::hiddenUserIds())->count()
             : 0;
@@ -92,6 +112,7 @@ class ClubController extends Controller
 
     public function store(Request $request)
     {
+        $this->normalizeIsPublic($request);
         $validated = $request->validate([
             'name' => 'required|string|max:255',
             'description' => 'nullable|string',
@@ -137,6 +158,8 @@ class ClubController extends Controller
         if (! in_array($role, ['creator', 'admin'])) {
             return response()->json(['message' => 'Unauthorized'], 403);
         }
+
+        $this->normalizeIsPublic($request);
 
         $validated = $request->validate([
             'name' => 'sometimes|string|max:255',
@@ -282,6 +305,35 @@ class ClubController extends Controller
         ]);
     }
 
+    /** O app pode mandar is_public como texto ("true"/"false") em formulário multipart. */
+    private function normalizeIsPublic(Request $request): void
+    {
+        if ($request->has('is_public')) {
+            $value = filter_var($request->input('is_public'), FILTER_VALIDATE_BOOLEAN, FILTER_NULL_ON_FAILURE);
+            if ($value !== null) {
+                $request->merge(['is_public' => $value]);
+            }
+        }
+    }
+
+    /** Clube privado visto por quem não é membro: só o necessário para listar e pedir entrada. */
+    private function restrictedPayload(Club $club, ?string $joinRequestStatus): array
+    {
+        return [
+            'id' => $club->id,
+            'name' => $club->name,
+            'image' => $club->image,
+            'avatar' => $club->avatar,
+            'category' => $club->category,
+            'members_count' => $club->members_count,
+            'is_public' => false,
+            'is_member' => false,
+            'is_following' => false,
+            'join_request_status' => $joinRequestStatus,
+            'restricted' => true,
+        ];
+    }
+
     /** Anexa como membro sem duplicar e só então soma o contador. */
     private function addMember(Club $club, $userId): void
     {
@@ -343,7 +395,7 @@ class ClubController extends Controller
 
     public function categories(Request $request)
     {
-        $categories = Club::visibleTo($request->user())->distinct()->pluck('category')->filter();
+        $categories = Club::distinct()->pluck('category')->filter();
 
         return response()->json($categories);
     }

@@ -2,6 +2,7 @@
 
 use App\Models\Club;
 use App\Models\User;
+use Illuminate\Support\Facades\DB;
 
 test('index lists clubs without the missing deleted_at column error', function () {
     $user = User::factory()->create();
@@ -56,19 +57,43 @@ test('the creator cannot leave their own club', function () {
     expect($club->isMember($creator->id))->toBeTrue();
 });
 
-test('index lists public clubs to everyone and hides private clubs from non-members', function () {
+test('index lists private clubs to non-members with minimal data only', function () {
     $viewer = User::factory()->create();
-    $public = Club::factory()->create();
-    $private = Club::factory()->create(['is_public' => false]);
+    $public = Club::factory()->create(['created_at' => now()->subDay()]);
+    $private = Club::factory()->create([
+        'is_public' => false,
+        'name' => 'Clube Fechado',
+        'category' => 'trail',
+        'description' => 'descricao reservada',
+        'city' => 'Cidade Reservada',
+        'creator_name' => 'Dono Reservado',
+        'members_count' => 7,
+    ]);
 
     $response = $this->actingAs($viewer, 'sanctum')->getJson('/api/clubs')->assertOk();
 
-    expect(collect($response->json('data'))->pluck('id')->all())->toBe([$public->id])
-        ->and($private->exists)->toBeTrue();
+    $items = collect($response->json('data'))->keyBy('id');
+    expect($items->keys()->all())->toContain($public->id, $private->id)
+        ->and($items[$private->id])->toBe([
+            'id' => $private->id,
+            'name' => 'Clube Fechado',
+            'image' => $private->image,
+            'avatar' => $private->avatar,
+            'category' => 'trail',
+            'members_count' => 7,
+            'is_public' => false,
+            'is_member' => false,
+            'is_following' => false,
+            'join_request_status' => null,
+            'restricted' => true,
+        ])
+        ->and($items[$public->id])->toHaveKey('description')->not->toHaveKey('restricted')
+        ->and($items[$public->id]['is_member'])->toBeFalse();
+    expect($response->getContent())->not->toContain('descricao reservada')->not->toContain('Cidade Reservada')->not->toContain('Dono Reservado');
 });
 
-test('index shows a private club to its members, its creator and admins', function () {
-    $private = Club::factory()->create(['is_public' => false]);
+test('index shows the full private club to its members, its creator and admins', function () {
+    $private = Club::factory()->create(['is_public' => false, 'description' => 'so para membros']);
     $member = User::factory()->create();
     $private->members()->attach($member->id, ['role' => 'member']);
     $creator = User::factory()->create();
@@ -76,34 +101,124 @@ test('index shows a private club to its members, its creator and admins', functi
     $admin = User::factory()->create();
     $admin->profile()->update(['role' => 'admin']);
 
-    $ids = fn (User $u) => collect($this->actingAs($u, 'sanctum')->getJson('/api/clubs')->assertOk()->json('data'))->pluck('id')->all();
+    $item = fn (User $u, Club $club) => collect($this->actingAs($u, 'sanctum')->getJson('/api/clubs')->assertOk()->json('data'))->firstWhere('id', $club->id);
 
-    expect($ids($member))->toBe([$private->id])
-        ->and($ids($creator))->toBe([$ownClub->id])
-        ->and($ids($admin))->toContain($private->id, $ownClub->id);
+    expect($item($member, $private))->toHaveKey('description')->not->toHaveKey('restricted')
+        ->and($item($member, $private)['is_following'])->toBeTrue()
+        ->and($item($member, $ownClub)['restricted'])->toBeTrue()
+        ->and($item($creator, $ownClub))->toHaveKey('description')->not->toHaveKey('restricted')
+        ->and($item($admin, $private))->toHaveKey('description')->not->toHaveKey('restricted')
+        ->and($item($admin, $ownClub))->toHaveKey('creator_name');
 });
 
-test('search and categories do not leak private clubs to non-members', function () {
+test('the club list does not query per club', function () {
     $viewer = User::factory()->create();
-    Club::factory()->create(['name' => 'Secreto Run Club', 'category' => 'secret', 'is_public' => false]);
+    $count = function () use ($viewer) {
+        DB::flushQueryLog();
+        DB::enableQueryLog();
+        $this->actingAs($viewer->fresh(), 'sanctum')->getJson('/api/clubs')->assertOk();
+        $total = count(DB::getQueryLog());
+        DB::disableQueryLog();
 
-    $search = $this->actingAs($viewer, 'sanctum')->getJson('/api/clubs?search=Secreto')->assertOk();
-    $categories = $this->actingAs($viewer, 'sanctum')->getJson('/api/clubs/categories')->assertOk();
+        return $total;
+    };
 
-    expect($search->json('data'))->toBe([])
-        ->and($categories->json())->not->toContain('secret');
+    Club::factory()->count(2)->create(['is_public' => false]);
+    Club::factory()->count(2)->create();
+    $few = $count();
+    Club::factory()->count(6)->create(['is_public' => false]);
+    Club::factory()->count(6)->create();
+
+    expect($count())->toBe($few);
 });
 
-test('private club details and members are forbidden to non-members and open to members', function () {
-    $club = Club::factory()->create(['is_public' => false]);
+test('search matches a private club of a non-member by name and category but not by description or location', function () {
+    $viewer = User::factory()->create();
+    $private = Club::factory()->create([
+        'name' => 'Secreto Run Club',
+        'category' => 'sigilo',
+        'description' => 'palavra-escondida',
+        'city' => 'Cidadela',
+        'state' => 'ZZ',
+        'is_public' => false,
+    ]);
+    $ids = fn (string $query) => collect($this->actingAs($viewer, 'sanctum')->getJson("/api/clubs?{$query}")->assertOk()->json('data'))->pluck('id')->all();
+
+    expect($ids('search=Secreto'))->toBe([$private->id])
+        ->and($ids('q=Secreto'))->toBe([$private->id])
+        ->and($ids('search=sigilo'))->toBe([$private->id])
+        ->and($ids('category=sigilo'))->toBe([$private->id])
+        ->and($ids('search=palavra-escondida'))->toBe([])
+        ->and($ids('city=Cidadela'))->toBe([])
+        ->and($ids('state=ZZ'))->toBe([]);
+});
+
+test('search by description still works for members and for public clubs', function () {
+    $member = User::factory()->create();
+    $private = Club::factory()->create(['is_public' => false, 'description' => 'palavra-escondida']);
+    $private->members()->attach($member->id, ['role' => 'member']);
+    $public = Club::factory()->create(['description' => 'palavra-escondida publica']);
+
+    $ids = collect($this->actingAs($member, 'sanctum')->getJson('/api/clubs?search=palavra-escondida')->assertOk()->json('data'))->pluck('id')->all();
+
+    expect($ids)->toContain($private->id, $public->id);
+});
+
+test('categories include the categories of private clubs', function () {
+    Club::factory()->create(['category' => 'sigilo', 'is_public' => false]);
+
+    $this->actingAs(User::factory()->create(), 'sanctum')->getJson('/api/clubs/categories')
+        ->assertOk()->assertJsonFragment(['sigilo']);
+});
+
+test('private club details are minimal for non-members, full for members, and members and events stay forbidden', function () {
+    $club = Club::factory()->create(['is_public' => false, 'description' => 'so para membros', 'members_count' => 4]);
     $outsider = User::factory()->create();
     $member = User::factory()->create();
     $club->members()->attach($member->id, ['role' => 'member']);
 
-    $this->actingAs($outsider, 'sanctum')->getJson("/api/clubs/{$club->id}")->assertForbidden();
+    $this->actingAs($outsider, 'sanctum')->getJson("/api/clubs/{$club->id}")
+        ->assertOk()
+        ->assertExactJson([
+            'id' => $club->id,
+            'name' => $club->name,
+            'image' => $club->image,
+            'avatar' => $club->avatar,
+            'category' => $club->category,
+            'members_count' => 4,
+            'is_public' => false,
+            'is_member' => false,
+            'is_following' => false,
+            'join_request_status' => null,
+            'restricted' => true,
+            'pending_requests_count' => 0,
+        ]);
     $this->actingAs($outsider, 'sanctum')->getJson("/api/clubs/{$club->id}/members")->assertForbidden();
-    $this->actingAs($member, 'sanctum')->getJson("/api/clubs/{$club->id}")->assertOk();
+    $this->actingAs($outsider, 'sanctum')->getJson("/api/clubs/{$club->id}/events")->assertForbidden();
+    $this->actingAs($member, 'sanctum')->getJson("/api/clubs/{$club->id}")
+        ->assertOk()->assertJsonPath('description', 'so para membros')->assertJsonMissingPath('restricted');
     $this->actingAs($member, 'sanctum')->getJson("/api/clubs/{$club->id}/members")->assertOk();
+});
+
+test('a club created as private stays private, with a boolean or a text flag', function (mixed $flag) {
+    $payload = ['name' => 'Fechado', 'city' => 'SP', 'state' => 'SP', 'category' => 'running', 'is_public' => $flag];
+
+    $response = $this->actingAs(User::factory()->create(), 'sanctum')->postJson('/api/clubs', $payload)->assertCreated();
+
+    expect($response->json('is_public'))->toBeFalse()
+        ->and(Club::find($response->json('id'))->is_public)->toBeFalse();
+})->with([false, 'false', 0, '0']);
+
+test('a club can be switched to private and back by its creator', function () {
+    $creator = User::factory()->create();
+    $club = Club::factory()->create(['creator_id' => $creator->id]);
+    $club->members()->attach($creator->id, ['role' => 'creator']);
+
+    $this->actingAs($creator, 'sanctum')->putJson("/api/clubs/{$club->id}", ['is_public' => 'false'])->assertOk();
+    expect($club->fresh()->is_public)->toBeFalse();
+
+    $this->actingAs($creator, 'sanctum')->putJson("/api/clubs/{$club->id}", ['is_public' => true])->assertOk();
+    expect($club->fresh()->is_public)->toBeTrue();
 });
 
 test('public club details stay open to non-members', function () {

@@ -366,6 +366,9 @@ test('a pending applicant still cannot see members or events of a private club',
 
     $this->actingAs($applicant, 'sanctum')->getJson("/api/clubs/{$club->id}/members")->assertForbidden();
     $this->actingAs($applicant, 'sanctum')->getJson("/api/clubs/{$club->id}/events")->assertForbidden();
+    $this->actingAs($applicant, 'sanctum')->getJson("/api/clubs/{$club->id}")
+        ->assertOk()->assertJsonPath('restricted', true)->assertJsonPath('join_request_status', 'pending')
+        ->assertJsonMissingPath('description');
 });
 
 test('deleting the club or the user removes their requests', function () {
