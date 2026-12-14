@@ -37,6 +37,32 @@ class Club extends Model
         'followers_count' => 'integer',
     ];
 
+    /**
+     * O painel grava capa e avatar como caminho no disco público ("clubs/x.jpg"), mas o app só entende URL
+     * (http) ou asset. Na API (JSON) o caminho vira URL absoluta; o atributo no banco e o painel não mudam.
+     */
+    public static function publicMediaUrl(?string $value): ?string
+    {
+        if ($value === null || $value === '' || str_starts_with($value, 'http') || str_starts_with($value, 'assets/')) {
+            return $value;
+        }
+
+        return asset('storage/'.ltrim($value, '/'));
+    }
+
+    public function toArray(): array
+    {
+        $data = parent::toArray();
+
+        foreach (['image', 'avatar'] as $field) {
+            if (array_key_exists($field, $data)) {
+                $data[$field] = self::publicMediaUrl($data[$field]);
+            }
+        }
+
+        return $data;
+    }
+
     public function creator(): BelongsTo
     {
         return $this->belongsTo(User::class, 'creator_id');

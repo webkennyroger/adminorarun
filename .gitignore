@@ -40,3 +40,4 @@ Homestead.yaml
 
 # Backups do sqlite do painel (deploy.sh)
 /backups
+/storage/app/showcase-cache/

@@ -226,3 +226,23 @@ test('public club details stay open to non-members', function () {
 
     $this->actingAs(User::factory()->create(), 'sanctum')->getJson("/api/clubs/{$club->id}")->assertOk();
 });
+
+test('club cover and avatar saved as storage paths are returned as absolute urls', function () {
+    $user = User::factory()->create();
+    $club = Club::factory()->create(['image' => 'clubs/capa.jpg', 'avatar' => 'clubs/logo.jpg']);
+
+    $detail = $this->actingAs($user, 'sanctum')->getJson("/api/clubs/{$club->id}")->assertOk();
+    expect($detail->json('image'))->toBe(asset('storage/clubs/capa.jpg'));
+    expect($detail->json('avatar'))->toBe(asset('storage/clubs/logo.jpg'));
+
+    $list = $this->actingAs($user, 'sanctum')->getJson('/api/clubs')->assertOk();
+    expect($list->json('data.0.image'))->toStartWith('http');
+    // o atributo no banco continua sendo o caminho (o painel usa Storage::url)
+    expect($club->fresh()->image)->toBe('clubs/capa.jpg');
+});
+
+test('club default asset paths and urls are left untouched', function () {
+    expect(Club::publicMediaUrl('assets/images/defaults/club_cover.png'))->toBe('assets/images/defaults/club_cover.png')
+        ->and(Club::publicMediaUrl('https://cdn.example.com/x.jpg'))->toBe('https://cdn.example.com/x.jpg')
+        ->and(Club::publicMediaUrl(null))->toBeNull();
+});

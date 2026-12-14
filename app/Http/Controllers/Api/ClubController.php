@@ -322,8 +322,8 @@ class ClubController extends Controller
         return [
             'id' => $club->id,
             'name' => $club->name,
-            'image' => $club->image,
-            'avatar' => $club->avatar,
+            'image' => Club::publicMediaUrl($club->image),
+            'avatar' => Club::publicMediaUrl($club->avatar),
             'category' => $club->category,
             'members_count' => $club->members_count,
             'is_public' => false,
