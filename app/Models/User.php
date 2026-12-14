@@ -4,6 +4,7 @@ namespace App\Models;
 
 // use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Database\Factories\UserFactory;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
@@ -156,6 +157,15 @@ class User extends Authenticatable
     public function isSuspended(): bool
     {
         return in_array($this->profile?->status, self::BLOCKED_STATUSES, true);
+    }
+
+    /**
+     * Só contas ativas: sem perfil ou com status fora de BLOCKED_STATUSES (banidas, suspensas e inativas somem
+     * das listagens para os outros usuários).
+     */
+    public function scopeVisible(Builder $query): Builder
+    {
+        return $query->whereDoesntHave('profile', fn ($profile) => $profile->whereIn('status', self::BLOCKED_STATUSES));
     }
 
     /**

@@ -33,16 +33,20 @@ class CommentController extends Controller
         );
         $page = max(1, (int) $request->query('page', 1));
 
-        $query = $item->comments()->whereNull('parent_id');
+        // Comentários, respostas e curtidas de contas banidas/suspensas/inativas ficam de fora.
+        $notHidden = fn ($q) => $q->whereNotIn('user_id', ContentAccess::hiddenUserIds());
+
+        $query = $item->comments()->whereNull('parent_id')->tap($notHidden);
         $total = (clone $query)->count();
 
         // Respostas e curtidas só dos comentários da página, até três níveis de
         // respostas, para o formatador não consultar um comentário por vez.
         $comments = $query
             ->with([
-                'user.profile', 'likes',
-                'replies.user.profile', 'replies.likes',
-                'replies.replies.user.profile', 'replies.replies.likes', 'replies.replies.replies',
+                'user.profile', 'likes' => $notHidden,
+                'replies' => $notHidden, 'replies.user.profile', 'replies.likes' => $notHidden,
+                'replies.replies' => $notHidden, 'replies.replies.user.profile', 'replies.replies.likes' => $notHidden,
+                'replies.replies.replies' => $notHidden,
             ])
             ->latest()
             ->latest('id')

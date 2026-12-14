@@ -25,6 +25,7 @@ class UserController extends Controller
         // Suggest users not followed and not the current user (nem bloqueios nos dois sentidos)
         $suggested = User::whereNotIn('id', $followingIds)
             ->whereNotIn('id', ContentAccess::blockedIds($user))
+            ->visible()
             ->where('id', '!=', $user->id)
             ->with('profile')
             ->limit(10)
@@ -53,6 +54,7 @@ class UserController extends Controller
         $user = $request->user();
 
         $following = $user->following()
+            ->visible()
             ->with(['profile'])
             ->get();
 
@@ -89,6 +91,10 @@ class UserController extends Controller
             $user->following()->detach($userToFollow->id);
             $isFollowing = false;
         } else {
+            // Conta banida/suspensa/inativa não existe para os outros (mesmo 404 do perfil).
+            if (ContentAccess::isHidden($userToFollow, $user)) {
+                return response()->json(['success' => false, 'message' => 'Not found'], 404);
+            }
             // Não é possível seguir quem bloqueou o usuário nem quem ele bloqueou.
             if (ContentAccess::blockedBetween($user, $userToFollow->id)) {
                 return response()->json(['success' => false, 'message' => 'Unauthorized'], 403);
@@ -138,7 +144,9 @@ class UserController extends Controller
         $user = User::with(['profile'])->findOrFail($id);
 
         // Bloqueio nos dois sentidos: o perfil some (404, sem revelar o bloqueio). Admin pode ver (moderação).
-        if (! $currentUser->isAdmin() && ContentAccess::blockedBetween($currentUser, $user->id)) {
+        // Conta banida/suspensa/inativa também some, exceto para admin/gerente.
+        if (ContentAccess::isHidden($user, $currentUser)
+            || (! $currentUser->isAdmin() && ContentAccess::blockedBetween($currentUser, $user->id))) {
             return response()->json(['success' => false, 'message' => 'Not found'], 404);
         }
 

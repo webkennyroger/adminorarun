@@ -6,9 +6,11 @@ use App\Events\MessageSent;
 use App\Http\Controllers\Controller;
 use App\Models\Message;
 use App\Models\User;
+use App\Support\ContentAccess;
 use App\Support\SafeUpload;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
 
 class MessageController extends Controller
@@ -19,6 +21,11 @@ class MessageController extends Controller
         $authUser = Auth::user();
         if ($authUser->id == $userId) {
             return response()->json(['error' => 'Operação inválida'], 403);
+        }
+        // Conta banida/suspensa/inativa responde como inexistente.
+        $partner = User::with('profile')->find($userId);
+        if (! $partner || ContentAccess::isHidden($partner, $authUser)) {
+            return response()->json(['success' => false, 'error' => 'Usuário não encontrado.'], 404);
         }
         $perPage = min(
             (int) config('pagination.messages.max'),
@@ -78,6 +85,9 @@ class MessageController extends Controller
         }
 
         $recipient = User::findOrFail($request->recipient_id);
+        if (ContentAccess::isHidden($recipient, $authUser)) {
+            return response()->json(['success' => false, 'error' => 'Usuário não encontrado.'], 404);
+        }
         $isBlocked = $authUser->blockedUsers()->where('blocked_user_id', $recipient->id)->exists()
             || $recipient->blockedUsers()->where('blocked_user_id', $authUser->id)->exists();
 
@@ -146,10 +156,14 @@ class MessageController extends Controller
         $lastId = "MAX(CASE WHEN {$visible} THEN id END)";
         $archived = "MAX(CASE WHEN (sender_id = {$me} AND archived_by_sender = TRUE) OR (receiver_id = {$me} AND archived_by_receiver = TRUE) THEN 1 ELSE 0 END)";
 
+        // Conversas com conta banida/suspensa/inativa ficam escondidas (já na consulta, para a página não encolher).
+        $hiddenPartners = ContentAccess::hiddenUserIds();
+
         $conversations = Message::query()
             ->where(function ($q) use ($me) {
                 $q->where('sender_id', $me)->orWhere('receiver_id', $me);
             })
+            ->whereNotIn(DB::raw($partner), $hiddenPartners)
             ->selectRaw("{$partner} AS partner_id, {$lastId} AS last_id, {$archived} AS archived, "
                 ."SUM(CASE WHEN receiver_id = {$me} AND read_at IS NULL AND deleted_by_receiver = FALSE THEN 1 ELSE 0 END) AS unread")
             ->groupByRaw($partner)

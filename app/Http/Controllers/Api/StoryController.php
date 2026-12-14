@@ -22,6 +22,7 @@ class StoryController extends Controller
         // Buscar usuários com stories ativos
         $now = now()->toDateTimeString();
         $usersWithStories = User::whereIn('id', $followingIds)
+            ->visible()
             ->whereHas('stories', function ($query) use ($now) {
                 $query->where('expires_at', '>', $now);
             })

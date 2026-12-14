@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Segment;
 use App\Models\SegmentEffort;
 use App\Models\User;
+use App\Support\ContentAccess;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -95,6 +96,7 @@ class SegmentController extends Controller
     public function show(Segment $segment): JsonResponse
     {
         $bestEfforts = SegmentEffort::where('segment_id', $segment->id)
+            ->whereNotIn('user_id', ContentAccess::hiddenUserIds())
             ->selectRaw('user_id, MIN(duration_seconds) as best_seconds')
             ->groupBy('user_id')
             ->orderBy('best_seconds')

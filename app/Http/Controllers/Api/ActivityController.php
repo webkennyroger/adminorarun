@@ -47,6 +47,11 @@ class ActivityController extends Controller
             $postsQuery->whereNotIn('user_id', $blockedUserIds);
         }
 
+        // Nem de contas banidas, suspensas ou inativas.
+        $hiddenUserIds = ContentAccess::hiddenUserIds();
+        $activitiesQuery->whereNotIn('user_id', $hiddenUserIds);
+        $postsQuery->whereNotIn('user_id', $hiddenUserIds);
+
         if ($feed === 'timeline' || $feed === 'network') {
             $followingIds = $user->following()->pluck('following_id')->toArray();
             $followingIds[] = $user->id; // Incluir o próprio usuário

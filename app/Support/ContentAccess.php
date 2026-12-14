@@ -5,7 +5,9 @@ namespace App\Support;
 use App\Models\Activity;
 use App\Models\Comment;
 use App\Models\Post;
+use App\Models\Profile;
 use App\Models\User;
+use Illuminate\Database\Eloquent\Builder;
 
 /**
  * Regras de bloqueio (nos dois sentidos) e de privacidade (`public`, `followers`/`friends`, `private`) da API.
@@ -13,6 +15,25 @@ use App\Models\User;
  */
 final class ContentAccess
 {
+    /**
+     * Conta banida, suspensa ou inativa some para os outros usuários (perfil, mensagens, feed, listas).
+     * Admin e gerente continuam vendo (moderação). Usuário sem perfil é ativo.
+     */
+    public static function isHidden(User $target, ?User $viewer = null): bool
+    {
+        if (! $target->isSuspended()) {
+            return false;
+        }
+
+        return ! ($viewer && ($viewer->isAdmin() || $viewer->isManager()));
+    }
+
+    /** Subconsulta com os IDs das contas ocultas, para `whereNotIn('user_id', ...)` em listagens e no feed. */
+    public static function hiddenUserIds(): Builder
+    {
+        return Profile::query()->select('user_id')->whereIn('status', User::BLOCKED_STATUSES);
+    }
+
     /** IDs de quem o usuário bloqueou e de quem o bloqueou. */
     public static function blockedIds(User $user): array
     {
@@ -58,7 +79,15 @@ final class ContentAccess
     /** Pode interagir (comentar, curtir, votar, salvar): sem bloqueio com o autor e item visível. */
     public static function canInteract(User $viewer, Activity|Post $item): bool
     {
-        return ! self::blockedBetween($viewer, $item->user_id) && self::canSee($viewer, $item);
+        return ! self::blockedBetween($viewer, $item->user_id)
+            && ! self::ownerHidden($item)
+            && self::canSee($viewer, $item);
+    }
+
+    /** O autor do item está banido/suspenso/inativo? (o item some para todos, inclusive no acesso direto) */
+    private static function ownerHidden(Activity|Post $item): bool
+    {
+        return $item->user !== null && $item->user->isSuspended();
     }
 
     /** Pode interagir com o comentário: item pai interagível e sem bloqueio com o autor do comentário. */
@@ -67,6 +96,7 @@ final class ContentAccess
         $parent = $comment->commentable;
 
         return ! self::blockedBetween($viewer, $comment->user_id)
+            && ! ($comment->user && self::isHidden($comment->user, $viewer))
             && ($parent instanceof Activity || $parent instanceof Post)
             && self::canInteract($viewer, $parent);
     }

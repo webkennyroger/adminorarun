@@ -149,6 +149,7 @@ class NotificationController extends Controller
     private function followers(User $user, array $blockedIds)
     {
         return $user->followers()
+            ->visible()
             ->with('profile')
             ->whereNotIn('users.id', $blockedIds)
             ->orderByPivot('created_at', 'desc')

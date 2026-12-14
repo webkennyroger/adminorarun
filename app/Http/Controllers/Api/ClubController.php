@@ -11,7 +11,7 @@ class ClubController extends Controller
 {
     public function index(Request $request)
     {
-        $query = Club::query();
+        $query = Club::query()->visibleTo($request->user());
 
         // Filter by category
         if ($request->has('category') && $request->category !== 'all') {
@@ -72,6 +72,9 @@ class ClubController extends Controller
     public function show($id)
     {
         $club = Club::findOrFail($id);
+        if (! $club->isVisibleTo(Auth::user())) {
+            return response()->json(['message' => 'Unauthorized'], 403);
+        }
         $club->is_following = $club->isMember(Auth::id());
 
         return response()->json($club);
@@ -193,7 +196,10 @@ class ClubController extends Controller
     public function members($id)
     {
         $club = Club::findOrFail($id);
-        $members = $club->members()->select('users.id', 'users.name', 'users.image_url')
+        if (! $club->isVisibleTo(Auth::user())) {
+            return response()->json(['message' => 'Unauthorized'], 403);
+        }
+        $members = $club->members()->visible()->with('profile')->select('users.id', 'users.name', 'users.avatar')
             ->withPivot('role')
             ->get()
             ->map(function ($member) {
@@ -208,9 +214,9 @@ class ClubController extends Controller
         return response()->json($members);
     }
 
-    public function categories()
+    public function categories(Request $request)
     {
-        $categories = Club::distinct()->pluck('category')->filter();
+        $categories = Club::visibleTo($request->user())->distinct()->pluck('category')->filter();
 
         return response()->json($categories);
     }
