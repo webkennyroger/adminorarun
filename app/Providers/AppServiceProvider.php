@@ -2,6 +2,7 @@
 
 namespace App\Providers;
 
+use App\Models\Category;
 use App\Models\User;
 use Carbon\Carbon;
 use Illuminate\Cache\RateLimiting\Limit;
@@ -23,6 +24,9 @@ class AppServiceProvider extends ServiceProvider
         if (file_exists(app_path('Helpers/helpers.php'))) {
             require_once app_path('Helpers/helpers.php');
         }
+
+        // Cores das categorias (slug => cor), lidas uma vez por requisição; ver Category::colorFor().
+        $this->app->scoped('category.colors', fn () => Category::query()->pluck('color', 'slug')->all());
     }
 
     /**

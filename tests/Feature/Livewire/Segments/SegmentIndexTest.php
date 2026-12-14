@@ -123,4 +123,81 @@ class SegmentIndexTest extends TestCase
             ->call('closeLeaderboardModal')
             ->assertDispatched('close-modal', 'segment-leaderboard');
     }
+
+    public function test_admin_can_create_a_segment_from_pasted_coordinates()
+    {
+        $admin = User::factory()->create();
+        $admin->profile()->update(['role' => 'admin']);
+
+        Livewire::actingAs($admin)
+            ->test(SegmentIndex::class)
+            ->call('create')
+            ->set('name', 'Volta do Ibirapuera')
+            ->set('sport_type', 'Corrida')
+            ->set('start', '-23.587416, -46.657634')
+            ->set('end', '-23.5921 -46.6612')
+            ->set('radius_m', 50)
+            ->call('save')
+            ->assertHasNoErrors();
+
+        $this->assertDatabaseHas('segments', [
+            'name' => 'Volta do Ibirapuera',
+            'sport_type' => 'Corrida',
+            'start_lat' => -23.587416,
+            'start_lng' => -46.657634,
+            'end_lat' => -23.5921,
+            'end_lng' => -46.6612,
+            'radius_m' => 50,
+            'created_by' => $admin->id,
+        ]);
+    }
+
+    public function test_segment_form_rejects_bad_coordinates_and_identical_points()
+    {
+        $admin = User::factory()->create();
+        $admin->profile()->update(['role' => 'admin']);
+
+        Livewire::actingAs($admin)
+            ->test(SegmentIndex::class)
+            ->set('name', 'Trecho')
+            ->set('start', 'perto do parque')
+            ->set('end', '-123.0, 10.0')
+            ->call('save')
+            ->assertHasErrors(['start', 'end']);
+
+        Livewire::actingAs($admin)
+            ->test(SegmentIndex::class)
+            ->set('name', 'Trecho')
+            ->set('start', '-23.5874, -46.6576')
+            ->set('end', '-23.5874, -46.6576')
+            ->call('save')
+            ->assertHasErrors(['end']);
+
+        $this->assertDatabaseCount('segments', 0);
+    }
+
+    public function test_admin_can_edit_a_segment_keeping_its_efforts()
+    {
+        $admin = User::factory()->create();
+        $admin->profile()->update(['role' => 'admin']);
+
+        $segment = Segment::factory()->create(['name' => 'Antigo', 'sport_type' => 'running', 'radius_m' => 40]);
+        $effort = SegmentEffort::factory()->create([
+            'segment_id' => $segment->id,
+            'activity_id' => Activity::factory()->create()->id,
+        ]);
+
+        Livewire::actingAs($admin)
+            ->test(SegmentIndex::class)
+            ->call('edit', $segment->id)
+            ->assertSet('name', 'Antigo')
+            ->assertSet('sport_type', 'running') // esporte antigo (padrão da API) continua válido
+            ->set('name', 'Novo nome')
+            ->set('end', '-23.6000, -46.6700')
+            ->call('save')
+            ->assertHasNoErrors();
+
+        expect($segment->fresh())->name->toBe('Novo nome')->end_lat->toBe(-23.6)->sport_type->toBe('running');
+        $this->assertDatabaseHas('segment_efforts', ['id' => $effort->id]);
+    }
 }
