@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Support\ContentAccess;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -64,9 +65,10 @@ class Post extends Model
         return $this->morphMany(Comment::class, 'commentable');
     }
 
+    /** Curtidas de contas banidas, suspensas ou inativas não contam (nem aparecem). */
     public function likes(): MorphMany
     {
-        return $this->morphMany(Like::class, 'likeable');
+        return $this->morphMany(Like::class, 'likeable')->whereNotIn('user_id', ContentAccess::hiddenUserIds());
     }
 
     // --- Poll Relations ---

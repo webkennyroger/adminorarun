@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Support\ContentAccess;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 
@@ -40,7 +41,7 @@ class Activity extends Model
         static::deleting(function ($activity) {
             // Use each->delete() to trigger Comment's own deleting event (for replies/likes)
             $activity->comments()->get()->each->delete();
-            $activity->likes()->delete();
+            $activity->allLikes()->delete();
         });
     }
 
@@ -54,9 +55,10 @@ class Activity extends Model
         return $this->morphMany(Comment::class, 'commentable');
     }
 
+    /** Curtidas de contas banidas, suspensas ou inativas não contam (nem aparecem). */
     public function likes()
     {
-        return $this->morphMany(Like::class, 'likeable');
+        return $this->morphMany(Like::class, 'likeable')->whereNotIn('user_id', ContentAccess::hiddenUserIds());
     }
 
     public function allLikes()

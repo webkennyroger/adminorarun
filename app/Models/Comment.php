@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Support\ContentAccess;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 
@@ -22,7 +23,7 @@ class Comment extends Model
     {
         static::deleting(function ($comment) {
             // Delete likes associated with this comment
-            $comment->likes()->delete();
+            $comment->allLikes()->delete();
             // Delete replies (recursive)
             $comment->replies()->get()->each->delete();
         });
@@ -48,7 +49,14 @@ class Comment extends Model
         return $this->hasMany(Comment::class, 'parent_id');
     }
 
+    /** Curtidas de contas banidas, suspensas ou inativas não contam (nem aparecem). */
     public function likes()
+    {
+        return $this->morphMany(Like::class, 'likeable')->whereNotIn('user_id', ContentAccess::hiddenUserIds());
+    }
+
+    /** Todas as curtidas, inclusive de contas ocultas (usada na exclusão). */
+    public function allLikes()
     {
         return $this->morphMany(Like::class, 'likeable');
     }
