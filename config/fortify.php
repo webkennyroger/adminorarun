@@ -144,7 +144,7 @@ return [
     */
 
     'features' => [
-        Features::registration(),
+        // Features::registration(), // contas do painel são criadas por um admin
         Features::resetPasswords(),
         Features::emailVerification(),
         // Features::updateProfileInformation(),

@@ -1,23 +1,29 @@
 <?php
 
-test('registration screen can be rendered', function () {
-    $response = $this->get(route('register'));
-
-    $response->assertStatus(200);
+// Contas do painel são criadas por um admin; não há cadastro público na web.
+test('registration screen is not available', function () {
+    $this->get('/register')->assertNotFound();
 });
 
-test('new users can register', function () {
-    $response = $this->post(route('register.store'), [
+test('public registration cannot create users on the web', function () {
+    $this->post('/register', [
         'name' => 'John Doe',
         'email' => 'test@example.com',
         'password' => 'password',
         'password_confirmation' => 'password',
-    ]);
+    ])->assertNotFound();
 
-    // A freshly registered account has no admin/manager role yet, so it's
-    // sent to self-service billing rather than the admin-only users.show.
-    $response->assertSessionHasNoErrors()
-        ->assertRedirect('/billing');
+    $this->assertGuest();
+    $this->assertDatabaseMissing('users', ['email' => 'test@example.com']);
+});
 
-    $this->assertAuthenticated();
+test('google web login is not available and login page has no google or sign up options', function () {
+    $this->get('/auth/google/redirect')->assertNotFound();
+    $this->get('/auth/google/callback')->assertNotFound();
+
+    $this->get('/login')
+        ->assertOk()
+        ->assertDontSee('Google')
+        ->assertDontSee('Registrar-se')
+        ->assertDontSee('Sign up');
 });
