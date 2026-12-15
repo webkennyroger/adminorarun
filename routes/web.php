@@ -1,6 +1,5 @@
 <?php
 
-use App\Http\Controllers\Auth\GoogleAuthController;
 use App\Http\Controllers\BillingController;
 use App\Livewire\Categories\CategoryIndex;
 use App\Livewire\Challenges\ChallengeIndex;
@@ -20,7 +19,6 @@ use App\Models\Support;
 use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
-use Laravel\Socialite\Facades\Socialite;
 use Livewire\Volt\Volt;
 
 Route::get('/', function () {
@@ -32,15 +30,6 @@ Route::get('/', function () {
 Route::view('/terms', 'pages.terms')->name('terms.show');
 Route::view('/policy', 'pages.policy')->name('policy.show');
 Route::view('/account-deletion', 'pages.account-deletion')->name('account-deletion.show');
-
-// Rota de Autenticação Google (Socialite / Web)
-Route::get('/auth/google/redirect', function () {
-    return Socialite::driver('google')
-        ->scopes(['openid', 'email', 'profile'])
-        ->redirect();
-})->name('auth.google');
-
-Route::get('/auth/google/callback', [GoogleAuthController::class, 'handleCallback'])->name('auth.google.callback');
 
 Route::get('/dashboard', function () {
     return view('dashboard');
@@ -213,8 +202,7 @@ Route::middleware(['auth', 'check.admin.or.manager'])->group(function () {
 });
 
 // Billing / Minha Assinatura — reachable by any authenticated user (not just
-// admin/manager), since regular users are redirected here after registering
-// or logging in with Google from the otherwise admin-only web app.
+// admin/manager), since regular users may be sent here from the otherwise admin-only web app.
 Route::middleware(['auth'])->group(function () {
     Route::get('/billing', [BillingController::class, 'index'])->name('billing.index');
     Route::post('/billing/subscribe/{plan}', [BillingController::class, 'subscribe'])->name('billing.subscribe');
