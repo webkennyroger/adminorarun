@@ -9,6 +9,7 @@ use App\Actions\Posts\UpdatePost;
 use App\Http\Controllers\Controller;
 use App\Jobs\MatchSegmentsForActivity;
 use App\Models\Activity;
+use App\Models\Club;
 use App\Models\Post;
 use App\Models\User;
 use App\Support\ContentAccess;
@@ -52,28 +53,39 @@ class ActivityController extends Controller
         $activitiesQuery->whereNotIn('user_id', $hiddenUserIds);
         $postsQuery->whereNotIn('user_id', $hiddenUserIds);
 
-        if ($feed === 'timeline' || $feed === 'network') {
-            $followingIds = $user->following()->pluck('following_id')->toArray();
-            $followingIds[] = $user->id; // Incluir o próprio usuário
+        // `feed` desconhecido nunca devolve "tudo": cai no mesmo filtro de visibilidade da timeline.
+        $feed = is_string($feed) ? $feed : 'timeline';
+        $clubId = preg_match('/^club_(\d+)$/', $feed, $matches) ? (int) $matches[1] : null;
 
-            $activitiesQuery->whereIn('user_id', $followingIds)
-                ->where('privacy', 'public')
-                ->where(function ($q) {
-                    $q->where('feed_type', '!=', 'community')
-                        ->orWhereNull('feed_type');
-                });
-            $postsQuery->whereIn('user_id', $followingIds)
-                ->where('privacy', 'public')
-                ->where(function ($q) {
-                    $q->where('feed_type', '!=', 'community')
-                        ->orWhereNull('feed_type');
-                });
+        if ($clubId !== null) {
+            $this->applyClubFeed($activitiesQuery, $postsQuery, $user, $clubId);
         } elseif ($feed === 'community') {
             $activitiesQuery->where('feed_type', 'community')->where('privacy', 'public');
             $postsQuery->where('feed_type', 'community')->where('privacy', 'public');
         } elseif ($feed === 'personal') {
             $activitiesQuery->where('user_id', $user->id);
             $postsQuery->where('user_id', $user->id);
+        } else {
+            $followingIds = $user->following()->pluck('following_id')->toArray();
+            $followingIds[] = $user->id; // Incluir o próprio usuário
+
+            // Conteúdo de clube privado só aparece para quem pode ver o clube.
+            $hiddenClubIds = $this->hiddenClubIds($user);
+
+            foreach ([$activitiesQuery, $postsQuery] as $query) {
+                $query->whereIn('user_id', $followingIds)
+                    ->where('privacy', 'public')
+                    ->where(function ($q) {
+                        $q->where('feed_type', '!=', 'community')
+                            ->orWhereNull('feed_type');
+                    });
+
+                if (! empty($hiddenClubIds)) {
+                    $query->where(function ($q) use ($hiddenClubIds) {
+                        $q->whereNull('feed_type')->orWhereNotIn('feed_type', $hiddenClubIds);
+                    });
+                }
+            }
         }
 
         $total = (clone $activitiesQuery)->count() + (clone $postsQuery)->count();
@@ -105,6 +117,63 @@ class ActivityController extends Controller
                 'has_more_pages' => $page < $lastPage,
             ],
         ]);
+    }
+
+    /**
+     * Feed de um clube (`club_{id}`): posts e atividades gravados com `feed_type` igual ao id do clube.
+     * Clube inexistente ou que o usuário não pode ver devolve lista vazia, sem revelar a diferença.
+     * Quem é do clube (membro, criador, admin) vê o que os colegas publicaram nele (`public`, `followers`
+     * e `friends`); os demais seguem a privacidade comum (`followers`/`friends` só de quem seguem).
+     * `private` é só do autor.
+     */
+    private function applyClubFeed($activitiesQuery, $postsQuery, User $user, int $clubId): void
+    {
+        $club = Club::find($clubId);
+
+        if ($club === null || ! $club->isVisibleTo($user)) {
+            $activitiesQuery->whereRaw('1 = 0');
+            $postsQuery->whereRaw('1 = 0');
+
+            return;
+        }
+
+        $isClubMember = $user->isAdmin()
+            || (string) $club->creator_id === (string) $user->id
+            || $club->isMember($user->id);
+        $followingIds = $user->following()->pluck('following_id')->toArray();
+
+        foreach ([$activitiesQuery, $postsQuery] as $query) {
+            $query->where('feed_type', (string) $club->id)
+                ->where(function ($q) use ($user, $isClubMember, $followingIds) {
+                    $q->where('user_id', $user->id)->orWhere('privacy', 'public');
+
+                    if ($isClubMember) {
+                        $q->orWhereIn('privacy', ['followers', 'friends']);
+                    } else {
+                        $q->orWhere(fn ($f) => $f->whereIn('privacy', ['followers', 'friends'])
+                            ->whereIn('user_id', $followingIds));
+                    }
+                });
+        }
+    }
+
+    /**
+     * `feed_type` (id como texto) dos clubes privados que o usuário não pode ver.
+     *
+     * @return array<int, string>
+     */
+    private function hiddenClubIds(User $user): array
+    {
+        if ($user->isAdmin()) {
+            return [];
+        }
+
+        return Club::query()
+            ->where('is_public', false)
+            ->whereNotIn('id', Club::visibleTo($user)->select('clubs.id'))
+            ->pluck('id')
+            ->map(fn ($id) => (string) $id)
+            ->all();
     }
 
     /**
@@ -237,6 +306,7 @@ class ActivityController extends Controller
             })->toArray(),
             'shares' => 0,
             'privacy' => $post->privacy,
+            'feedType' => $post->feed_type ?? 'personal',
         ];
     }
 
@@ -277,6 +347,7 @@ class ActivityController extends Controller
             'userAvatarUrl' => $post->user->image_url,
             'createdAt' => $post->created_at->toIso8601String(),
             'pollData' => $pollData,
+            'feedType' => $post->feed_type ?? 'personal',
             'likes' => $post->likes->count(),
             'isLiked' => $user ? $post->likes->where('user_id', $user->id)->isNotEmpty() : false,
             'isSaved' => $user ? $post->savedItems->where('user_id', $user->id)->isNotEmpty() : false,

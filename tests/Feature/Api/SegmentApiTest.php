@@ -24,6 +24,67 @@ test('user can create a segment', function () {
     expect(Segment::where('name', 'Volta do Parque')->where('created_by', $user->id)->exists())->toBeTrue();
 });
 
+test('segment creation rejects out-of-range coordinates', function () {
+    $user = User::factory()->create();
+
+    $response = $this->actingAs($user, 'sanctum')->postJson('/api/segments', [
+        'name' => 'Fora do mapa',
+        'start_lat' => 91,
+        'start_lng' => -181,
+        'end_lat' => -23.555,
+        'end_lng' => -46.635,
+    ]);
+
+    $response->assertStatus(422)->assertJsonValidationErrors(['start_lat', 'start_lng']);
+    expect(Segment::count())->toBe(0);
+});
+
+test('segment creation rejects an end too close to the start', function () {
+    $user = User::factory()->create();
+
+    $response = $this->actingAs($user, 'sanctum')->postJson('/api/segments', [
+        'name' => 'Parado',
+        'start_lat' => -23.55,
+        'start_lng' => -46.63,
+        'end_lat' => -23.55,
+        'end_lng' => -46.63,
+    ]);
+
+    $response->assertStatus(422)->assertJsonValidationErrors(['end_lat']);
+    expect($response->json('errors.end_lat.0'))->toContain('20 m');
+    expect(Segment::count())->toBe(0);
+});
+
+test('segment creation rejects a segment longer than 100 km', function () {
+    $user = User::factory()->create();
+
+    $response = $this->actingAs($user, 'sanctum')->postJson('/api/segments', [
+        'name' => 'Muito longo',
+        'start_lat' => -23.55,
+        'start_lng' => -46.63,
+        'end_lat' => -22.55,
+        'end_lng' => -46.63,
+    ]);
+
+    $response->assertStatus(422)->assertJsonValidationErrors(['end_lat']);
+    expect(Segment::count())->toBe(0);
+});
+
+test('segment creation rejects a sport type longer than 50 characters', function () {
+    $user = User::factory()->create();
+
+    $response = $this->actingAs($user, 'sanctum')->postJson('/api/segments', [
+        'name' => 'Esporte longo',
+        'sport_type' => str_repeat('a', 51),
+        'start_lat' => -23.55,
+        'start_lng' => -46.63,
+        'end_lat' => -23.555,
+        'end_lng' => -46.635,
+    ]);
+
+    $response->assertStatus(422)->assertJsonValidationErrors(['sport_type']);
+});
+
 test('index returns nearby segments sorted by distance', function () {
     $user = User::factory()->create();
     $near = Segment::factory()->create(['start_lat' => -23.55, 'start_lng' => -46.63]);
