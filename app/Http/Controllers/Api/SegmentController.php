@@ -9,9 +9,15 @@ use App\Models\User;
 use App\Support\ContentAccess;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Validation\ValidationException;
 
 class SegmentController extends Controller
 {
+    /** Distância mínima e máxima (m) em linha reta entre o início e o fim de um segmento. */
+    private const MIN_LENGTH_M = 20;
+
+    private const MAX_LENGTH_M = 100000;
+
     /**
      * List segments near a given point, sorted by distance.
      */
@@ -66,13 +72,34 @@ class SegmentController extends Controller
     {
         $validated = $request->validate([
             'name' => 'required|string|max:255',
-            'sport_type' => 'nullable|string',
-            'start_lat' => 'required|numeric',
-            'start_lng' => 'required|numeric',
-            'end_lat' => 'required|numeric',
-            'end_lng' => 'required|numeric',
+            'sport_type' => 'nullable|string|max:50',
+            'start_lat' => 'required|numeric|between:-90,90',
+            'start_lng' => 'required|numeric|between:-180,180',
+            'end_lat' => 'required|numeric|between:-90,90',
+            'end_lng' => 'required|numeric|between:-180,180',
             'radius_m' => 'nullable|integer|min:10|max:200',
+        ], [
+            'sport_type.max' => 'O tipo de esporte deve ter no máximo 50 caracteres.',
+            'start_lat.between' => 'A latitude inicial deve estar entre -90 e 90.',
+            'end_lat.between' => 'A latitude final deve estar entre -90 e 90.',
+            'start_lng.between' => 'A longitude inicial deve estar entre -180 e 180.',
+            'end_lng.between' => 'A longitude final deve estar entre -180 e 180.',
         ]);
+
+        $lengthMeters = $this->haversineMeters(
+            (float) $validated['start_lat'], (float) $validated['start_lng'],
+            (float) $validated['end_lat'], (float) $validated['end_lng'],
+        );
+        if ($lengthMeters < self::MIN_LENGTH_M) {
+            throw ValidationException::withMessages([
+                'end_lat' => 'O fim do segmento deve ficar a pelo menos '.self::MIN_LENGTH_M.' m do início.',
+            ]);
+        }
+        if ($lengthMeters > self::MAX_LENGTH_M) {
+            throw ValidationException::withMessages([
+                'end_lat' => 'O segmento deve ter no máximo '.(self::MAX_LENGTH_M / 1000).' km entre o início e o fim.',
+            ]);
+        }
 
         $segment = Segment::create([
             ...$validated,

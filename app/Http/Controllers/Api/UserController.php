@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Models\Profile;
 use App\Models\User;
+use App\Services\ActivityImport\TrackMetrics;
 use App\Support\ContentAccess;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
@@ -160,7 +161,7 @@ class UserController extends Controller
             ->limit(20)
             ->get();
 
-        // Calcula estatísticas semanais (últimos 7 dias)
+        // Calcula estatísticas da semana corrente (segunda a domingo)
         $weeklyStats = $this->getWeeklyStats($user);
 
         // Busca troféus/achievements
@@ -176,17 +177,19 @@ class UserController extends Controller
                     'name' => $user->name,
                     'nickname' => $user->profile->nickname ?? $user->id,
                     'avatar' => $user->image_url,
+                    'cover_url' => $user->profile?->cover_image ? asset('storage/'.$user->profile->cover_image) : '',
                     'city' => $user->profile->city ?? 'Brasil',
                     'surname' => $user->profile->last_name ?? '',
                     'bio' => $user->profile->bio ?? '',
                     'is_following' => $currentUser->following()->where('following_id', $user->id)->exists(),
-                    'is_pro' => true, // Você pode adicionar campo real no modelo
+                    'is_pro' => ! in_array($user->profile?->plan, [null, '', 'free'], true),
                 ],
                 'stats' => [
                     'activities_count' => $user->activities()->count(),
                     'followers_count' => $user->followers()->count(),
                     'following_count' => $user->following()->count(),
-                    'total_distance_km' => $user->activities()->sum('distance') ?? 0,
+                    // A coluna `distance` guarda metros.
+                    'total_distance_km' => round(($user->activities()->sum('distance') ?? 0) / 1000, 2),
                     'total_time_seconds' => $user->activities()->sum('duration') ?? 0,
                 ],
                 'weekly_stats' => $weeklyStats,
@@ -199,31 +202,33 @@ class UserController extends Controller
     }
 
     /**
-     * Calcula estatísticas da última semana.
+     * Calcula estatísticas da semana corrente (segunda a domingo).
+     * Cada item de `daily_data` traz `day` (0 = segunda ... 6 = domingo) e `date` (Y-m-d).
      */
     private function getWeeklyStats($user)
     {
-        $now = Carbon::now();
-        $sevenDaysAgo = $now->copy()->subDays(7);
+        $startOfWeek = Carbon::now()->startOfWeek(Carbon::MONDAY);
+        $endOfWeek = $startOfWeek->copy()->endOfWeek(Carbon::SUNDAY);
 
         $activities = $user->activities()
-            ->whereBetween('start_time', [$sevenDaysAgo, $now])
+            ->whereBetween('start_time', [$startOfWeek, $endOfWeek])
             ->get();
 
         $totalDistance = $activities->sum('distance') ?? 0;
         $totalDuration = $activities->sum('duration') ?? 0; // segundos
-        $totalElevation = $activities->sum('elevation_gain') ?? 0;
+        $totalElevation = $activities->sum(fn ($a) => $this->elevationGain($a));
 
         // Agrupa por dia da semana
         $dailyData = [];
-        for ($i = 6; $i >= 0; $i--) {
-            $day = $now->copy()->subDays($i);
+        for ($i = 0; $i < 7; $i++) {
+            $day = $startOfWeek->copy()->addDays($i);
             $dayActivities = $activities->filter(function ($a) use ($day) {
                 return Carbon::parse($a->start_time)->format('Y-m-d') === $day->format('Y-m-d');
             });
 
             $dailyData[] = [
-                'day' => $day->format('Y-m-d'),
+                'day' => $i,
+                'date' => $day->format('Y-m-d'),
                 'day_name' => strtoupper($day->format('D')),
                 'distance' => round($dayActivities->sum('distance') / 1000, 2), // km
                 'count' => $dayActivities->count(),
@@ -242,35 +247,59 @@ class UserController extends Controller
     }
 
     /**
-     * Obtém achievements/troféus do usuário.
+     * Ganho de elevação (m) a partir da altitude (`alt`) dos pontos da rota; 0 sem altitude.
+     */
+    private function elevationGain($activity): float
+    {
+        $points = $activity->polylines;
+        if (is_array($points) && isset($points['points'])) {
+            $points = $points['points'];
+        }
+        if (! is_array($points)) {
+            return 0.0;
+        }
+
+        $track = [];
+        foreach ($points as $point) {
+            if (! is_array($point)) {
+                continue;
+            }
+            $alt = $point['alt'] ?? $point['ele'] ?? null;
+            $track[] = ['ele' => is_numeric($alt) ? (float) $alt : null];
+        }
+
+        return TrackMetrics::elevationGain($track) ?? 0.0;
+    }
+
+    /**
+     * Obtém achievements/troféus do usuário (marcos de quantidade de atividades).
      */
     private function getAchievements($user)
     {
+        $total = $user->activities()->count();
+        $milestones = [10 => 'blue', 25 => 'blue', 40 => 'green', 50 => 'yellow', 75 => 'green', 100 => 'yellow'];
+
         $achievements = [];
-
-        // Badge de 75 atividades
-        if ($user->activities()->count() >= 75) {
-            $achievements[] = ['id' => 1, 'name' => '75', 'label' => 'ATIVIDADE', 'color' => 'green', 'unlocked' => true];
-        }
-
-        // Badge de 50 atividades
-        if ($user->activities()->count() >= 50) {
-            $achievements[] = ['id' => 2, 'name' => '50', 'label' => 'ATIVIDADE', 'color' => 'yellow', 'unlocked' => true];
-        }
-
-        // Badge de 40 atividades
-        if ($user->activities()->count() >= 40) {
-            $achievements[] = ['id' => 3, 'name' => '40', 'label' => 'ATIVIDADE', 'color' => 'green', 'unlocked' => true];
-        }
-
-        // Placeholder para mais badges
-        while (count($achievements) < 4) {
-            $achievements[] = ['id' => count($achievements) + 1, 'locked' => true, 'color' => 'gray'];
+        $id = 1;
+        foreach ($milestones as $count => $color) {
+            $unlocked = $total >= $count;
+            $achievements[] = [
+                'id' => $id++,
+                'name' => (string) $count,
+                'label' => 'ATIVIDADES',
+                'title' => $count.' atividades',
+                'description' => $unlocked
+                    ? "Concluiu {$count} atividades"
+                    : "Conclua {$count} atividades para desbloquear",
+                'color' => $unlocked ? $color : 'gray',
+                'unlocked' => $unlocked,
+                'locked' => ! $unlocked,
+            ];
         }
 
         return [
-            'total_count' => $user->activities()->count(),
-            'unlocked_count' => count(array_filter($achievements, fn ($a) => $a['unlocked'] ?? false)),
+            'total_count' => $total,
+            'unlocked_count' => count(array_filter($achievements, fn ($a) => $a['unlocked'])),
             'achievements' => $achievements,
         ];
     }

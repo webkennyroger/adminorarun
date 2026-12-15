@@ -154,6 +154,7 @@ Route::middleware(['auth:sanctum', 'active', 'throttle:api'])->group(function ()
     Route::get('/stats/tier', [StatsController::class, 'userTier']);
     Route::post('/challenges/{challenge}/join', [StatsController::class, 'joinChallenge']);
     Route::post('/challenges/{challenge}/leave', [StatsController::class, 'leaveChallenge']);
+    Route::get('/challenges/{challenge}/ranking', [StatsController::class, 'challengeRanking']);
 
     // Training Plans API
     Route::get('/training-plans', [TrainingPlanController::class, 'index']);
